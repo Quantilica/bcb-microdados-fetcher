@@ -449,18 +449,39 @@ def test_inventory_cosif_so_cabecalho_e_ignorado_com_motivo(tmp_path: Path) -> N
 
     inv = converter_inventory(converter, raw)
     assert inv is not None
-    assert [(p.path.name, p.skip_reason) for p in inv] == [(vazio.name, "nao_tabular")]
+    assert [(p.path.name, p.skip_reason) for p in inv] == [(vazio.name, "vazio")]
 
 
-def test_inventory_cosif_placeholder_de_uma_linha_nao_e_vazio(tmp_path: Path) -> None:
+_COSIF_AVISO = (
+    "Balancete Patrimonial (Codigo documento 4010)\nData de geracao: 09/12/2009\n"
+    "Fonte: Instituicoes financeiras\n"
+    "DATA;CNPJ;NOME INSTITUICAO;ATRIBUTO;DOCUMENTO;CONTA;NOME CONTA;SALDO\n"
+    "200901 ******** NAO EXISTE DADOS PARA ESTE SEGMENTO DATA******************** H\n"
+)
+
+
+def test_cosif_so_com_linha_aviso_e_vazio_e_nao_vira_parquet(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    aviso = raw / "cosif_consorcios_2009-01@20230509.zip"
+    _zip_cosif(aviso, "200901CONSORCIOS.CSV", _COSIF_AVISO)
+    inv = converter.inventory(tmp_path / "raw")
+    assert [(p.path.name, p.skip_reason) for p in inv] == [(aviso.name, "vazio")]
+
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    res = converter.convert(tmp_path / "raw", lake)
+    assert not res.errors and res.converted == 0
+    assert not list(lake.rglob("*.parquet"))
+
+
+def test_cosif_com_dados_e_aviso_nao_e_vazio(tmp_path: Path) -> None:
     raw = tmp_path / "raw" / "cosif"
     raw.mkdir(parents=True)
     _zip_cosif(
-        raw / "cosif_consorcios_2009-01@20230509.zip",
-        "200901CONSORCIOS.CSV",
-        "Balancete Patrimonial\nData\nFonte\n"
-        "DATA;CNPJ;NOME INSTITUICAO;ATRIBUTO;DOCUMENTO;CONTA;NOME CONTA;SALDO\n"
-        "200901 NAO EXISTE DADOS PARA ESTE SEGMENTO H\n",
+        raw / "cosif_consorcios_2009-02@20230509.zip",
+        "200902CONSORCIOS.CSV",
+        _COSIF_AVISO + "200902;1;BANCO;ATR;4010;11112222;CAIXA;1,50\n",
     )
     assert converter.inventory(tmp_path / "raw") == []
 

@@ -166,8 +166,22 @@ def _route(raw_file: PurePath) -> str | None:
     return None
 
 
+#: linha-aviso que o BCB grava no lugar dos dados de um segmento sem movimento
+_NO_DATA_MARK = "NAO EXISTE DADOS"
+
+
+def _is_data_line(line: str) -> bool:
+    """Linha nao vazia e que nao e o aviso de "sem dados"."""
+    stripped = line.strip()
+    return bool(stripped) and _NO_DATA_MARK not in stripped.upper()
+
+
 def _csv_text_has_rows(text: str, prefixes: tuple[str, ...]) -> bool:
-    """Ha linha de dados depois do cabecalho? (mesma regra do ``_preamble_skip``)."""
+    """Ha linha de dados depois do cabecalho? (mesma regra do ``_preamble_skip``).
+
+    A linha-aviso "NAO EXISTE DADOS PARA ESTE SEGMENTO" (consorcios de 2009 e
+    2010) nao conta como dado.
+    """
     lines = text.splitlines()
     header = next(
         (
@@ -177,7 +191,16 @@ def _csv_text_has_rows(text: str, prefixes: tuple[str, ...]) -> bool:
         ),
         0,
     )
-    return any(line.strip() for line in lines[header + 1 :])
+    return any(_is_data_line(line) for line in lines[header + 1 :])
+
+
+def _csv_file_has_rows(csv_path: Path, skip: int) -> bool:
+    """Ha alguma linha de dados (alem do cabecalho e do aviso de "sem dados")?"""
+    with open(csv_path, encoding="utf-8", errors="replace") as fh:
+        for i, line in enumerate(fh):
+            if i > skip and _is_data_line(line):
+                return True
+    return False
 
 
 def _cosif_is_header_only(raw_file: Path) -> bool:
@@ -471,8 +494,9 @@ class BcbMicrodadosLakeConverter:
     def inventory(self, input_dir: Path) -> list[Planned]:
         """Arquivos que o conversor sabe que nao viram Parquet, com o motivo.
 
-        Hoje: COSIF so com cabecalho (mes sem dados publicado pelo BCB), declarado
-        ``nao_tabular`` (nao ha tabela a converter). Os demais arquivos ficam fora
+        Hoje: COSIF sem nenhuma linha de dados (mes publicado so com cabecalho, ou
+        so com a linha-aviso "NAO EXISTE DADOS PARA ESTE SEGMENTO"), declarado
+        ``vazio``. Os demais arquivos ficam fora
         da lista e a auditoria os confere pela heuristica padrao.
         """
         root = Path(input_dir)
@@ -485,7 +509,7 @@ class BcbMicrodadosLakeConverter:
                 continue
             if _route(raw_file) == "cosif" and _cosif_is_header_only(raw_file):
                 planned.append(
-                    Planned(path=raw_file, dataset="cosif", skip_reason="nao_tabular")
+                    Planned(path=raw_file, dataset="cosif", skip_reason="vazio")
                 )
         return planned
 
@@ -693,6 +717,9 @@ class BcbMicrodadosLakeConverter:
             skip = _preamble_skip(csv_path, _COSIF_HEADER_PREFIXES)
             lf = _scan(csv_path, skip_rows=skip, decimal_comma=True)
             if lf.head(1).collect().height == 0:
+                return None
+            # mes sem dados com so a linha-aviso: nao vira Parquet (vazio)
+            if not _csv_file_has_rows(csv_path, skip):
                 return None
 
             col_map = {}
