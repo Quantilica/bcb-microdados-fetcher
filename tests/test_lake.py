@@ -409,3 +409,74 @@ def test_olinda_json_empty_or_multi_month_is_counted_error(tmp_path: Path) -> No
     )
     res = converter.convert(tmp_path / "raw", tmp_path / "lake", force=True)
     assert len(res.errors) == 1 and "períodos" in res.errors[0]
+
+
+_COSIF_CABECALHO = (
+    "Balancete/Balanco Geral (Documentos: 4010)\nData de geracao dos dados: 2015\n"
+    "Fonte: Instituicoes financeiras\nMoeda: Cruzado (Cz$)\n"
+    "#DATA_BASE;DOCUMENTO;CNPJ;AGENCIA;NOME_INSTITUICAO;COD_CONGL;NOME_CONGL;"
+    "TAXONOMIA;CONTA;NOME_CONTA;SALDO\n"
+)
+
+
+def _zip_cosif(path: Path, member: str, csv: str) -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(member, csv.encode("cp1252"))
+
+
+def test_inventory_cosif_so_cabecalho_e_ignorado_com_motivo(tmp_path: Path) -> None:
+    from quantilica.core.lake import converter_inventory
+
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    vazio = raw / "cosif_consorcios_1988-07@20230509.zip"
+    cheio = raw / "cosif_consorcios_1992-01@20230509.zip"
+    _zip_cosif(vazio, "198807CONSORCIOS.CSV", _COSIF_CABECALHO)
+    _zip_cosif(
+        cheio,
+        "199201CONSORCIOS.CSV",
+        _COSIF_CABECALHO + "199201;4010;1;0001;BANCO;0;N;0;11112222;CAIXA;1,50\n",
+    )
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    res = converter.convert(tmp_path / "raw", lake)
+    assert not res.errors
+    assert res.converted == 1  # so o mes com dados vira Parquet
+    parquets = list((lake / "bcb-microdados" / "cosif").rglob("*.parquet"))
+    assert [p.name for p in parquets] == [
+        "cosif_consorcios_1992-01__199201consorcios.parquet"
+    ]
+
+    inv = converter_inventory(converter, raw)
+    assert inv is not None
+    assert [(p.path.name, p.skip_reason) for p in inv] == [(vazio.name, "nao_tabular")]
+
+
+def test_inventory_cosif_placeholder_de_uma_linha_nao_e_vazio(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    _zip_cosif(
+        raw / "cosif_consorcios_2009-01@20230509.zip",
+        "200901CONSORCIOS.CSV",
+        "Balancete Patrimonial\nData\nFonte\n"
+        "DATA;CNPJ;NOME INSTITUICAO;ATRIBUTO;DOCUMENTO;CONTA;NOME CONTA;SALDO\n"
+        "200901 NAO EXISTE DADOS PARA ESTE SEGMENTO H\n",
+    )
+    assert converter.inventory(tmp_path / "raw") == []
+
+
+def test_inventory_cosif_csv_solto_membro_grande_e_zip_ruim(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    (raw / "cosif_bancos_1988-07@20230509.csv").write_bytes(
+        _COSIF_CABECALHO.encode("cp1252")
+    )
+    (raw / "cosif_bancos_1988-08@20230509.zip").write_bytes(b"PK\x03\x04lixo")
+    grande = _COSIF_CABECALHO + "x" * (70 * 1024) + "\n"
+    _zip_cosif(raw / "cosif_bancos_1988-09@20230509.zip", "198809BANCOS.CSV", grande)
+    nomes = [p.path.name for p in converter.inventory(tmp_path / "raw")]
+    assert nomes == ["cosif_bancos_1988-07@20230509.csv"]
+
+
+def test_inventory_dir_inexistente(tmp_path: Path) -> None:
+    assert converter.inventory(tmp_path / "nada") == []

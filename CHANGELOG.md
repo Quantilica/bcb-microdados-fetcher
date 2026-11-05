@@ -5,6 +5,11 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Corrigido
+- `lake`: os meses do COSIF que o BCB publica só com cabeçalho (sem nenhuma linha de dados: consórcios de 1988-07 a 1991-08, 38 arquivos, e cooperativas de 1988-07 a 1988-11, 5 arquivos) não geram Parquet por não terem o que converter. Antes ficavam sem Parquet e sem motivo, e a auditoria do lake os acusava; agora o conversor declara cada um como ignorado (`inventory()`), sem alterar o que já era convertido.
+
 ## [0.2.0] - 2026-11-04
 
 ### Adicionado

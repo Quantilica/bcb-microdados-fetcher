@@ -12,7 +12,7 @@ import unicodedata
 import zipfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 try:
@@ -20,6 +20,7 @@ try:
     from quantilica.analytics.lake import ConvertResult, LakeWriter
     from quantilica.core.lake import (
         DatasetDescriptor,
+        Planned,
         composite_file_key,
         partition_types_for,
         select_current,
@@ -138,6 +139,71 @@ def _preamble_skip(csv_path: Path, prefixes: tuple[str, ...]) -> int:
             if any(line.strip().startswith(p) for p in prefixes):
                 return idx
     return 0
+
+
+#: prefixos que marcam a linha de cabecalho do COSIF (o preambulo vem antes dela)
+_COSIF_HEADER_PREFIXES = ("#DATA_BASE", "#DATA", "DATA;", "DATA_BASE", "#")
+#: acima deste tamanho (descomprimido) um membro nunca e tratado como vazio
+_EMPTY_MEMBER_MAX = 64 * 1024
+
+
+def _route(raw_file: PurePath) -> str | None:
+    """Grupo de conversao do arquivo bruto: olinda, scr, estban, cosif ou ``None``."""
+    fname = raw_file.name.lower()
+    parent = raw_file.parent.name.lower()
+    if parent in OLINDA_DATASETS:
+        return "olinda"
+    if "scr" in fname or "scr" in parent or "scrdata" in fname:
+        return "scr"
+    if "estban" in fname or "estban" in parent:
+        return "estban"
+    if (
+        "cosif" in fname
+        or "cosif" in parent
+        or any(m["sufixo"].lower() in fname for m in COSIF_SEGMENTOS.values())
+    ):
+        return "cosif"
+    return None
+
+
+def _csv_text_has_rows(text: str, prefixes: tuple[str, ...]) -> bool:
+    """Ha linha de dados depois do cabecalho? (mesma regra do ``_preamble_skip``)."""
+    lines = text.splitlines()
+    header = next(
+        (
+            i
+            for i, line in enumerate(lines[:15])
+            if any(line.strip().startswith(p) for p in prefixes)
+        ),
+        0,
+    )
+    return any(line.strip() for line in lines[header + 1 :])
+
+
+def _cosif_is_header_only(raw_file: Path) -> bool:
+    """O BCB publica meses sem dados (ex.: consorcios 1988-07 a 1991-08) como CSV
+    so com preambulo e cabecalho. ``True`` se todo membro e assim; qualquer
+    problema de leitura devolve ``False`` (o conversor reporta o erro)."""
+    try:
+        names = _csv_member_names(raw_file)
+        if names is None:
+            if raw_file.stat().st_size > _EMPTY_MEMBER_MAX:
+                return False
+            blobs = [raw_file.read_bytes()]
+        elif not names:
+            return False
+        else:
+            blobs = []
+            with zipfile.ZipFile(raw_file) as zf:
+                for name in names:
+                    if zf.getinfo(name).file_size > _EMPTY_MEMBER_MAX:
+                        return False
+                    blobs.append(zf.read(name))
+    except (OSError, zipfile.BadZipFile, KeyError):
+        return False
+    return not any(
+        _csv_text_has_rows(b.decode("latin-1"), _COSIF_HEADER_PREFIXES) for b in blobs
+    )
 
 
 def _scan(
@@ -380,32 +446,48 @@ class BcbMicrodadosLakeConverter:
         active_files = select_current(all_raw_files)
 
         for raw_file in active_files:
-            fname = raw_file.name.lower()
-            parent = raw_file.parent.name.lower()
-
+            route = _route(raw_file)
             # 0. Olinda (JSON mensal): grupo exato, antes do "scr" por substring
-            if parent in OLINDA_DATASETS:
+            if route == "olinda":
+                parent = raw_file.parent.name.lower()
                 if raw_file.name.endswith(".manifest.json"):
                     continue
                 if parent in writers:
                     self._convert_olinda(raw_file, parent, writers[parent], res)
             # 1. SCR files
-            elif "scr" in fname or "scr" in parent or "scrdata" in fname:
+            elif route == "scr":
                 if "scr" in writers:
                     self._convert_scr(raw_file, writers["scr"], res)
             # 2. ESTBAN files
-            elif "estban" in fname or "estban" in parent:
+            elif route == "estban":
                 self._convert_estban(raw_file, writers, res)
             # 3. COSIF files
-            elif (
-                "cosif" in fname
-                or "cosif" in parent
-                or any(m["sufixo"].lower() in fname for m in COSIF_SEGMENTOS.values())
-            ):
+            elif route == "cosif":
                 if "cosif" in writers:
                     self._convert_cosif(raw_file, writers["cosif"], res)
 
         return res
+
+    def inventory(self, input_dir: Path) -> list[Planned]:
+        """Arquivos que o conversor sabe que nao viram Parquet, com o motivo.
+
+        Hoje: COSIF so com cabecalho (mes sem dados publicado pelo BCB), declarado
+        ``nao_tabular`` (nao ha tabela a converter). Os demais arquivos ficam fora
+        da lista e a auditoria os confere pela heuristica padrao.
+        """
+        root = Path(input_dir)
+        if not root.exists():
+            return []
+        planned: list[Planned] = []
+        current = select_current([f for f in root.rglob("*") if f.is_file()])
+        for raw_file in map(Path, current):
+            if raw_file.name.endswith(".manifest.json"):
+                continue
+            if _route(raw_file) == "cosif" and _cosif_is_header_only(raw_file):
+                planned.append(
+                    Planned(path=raw_file, dataset="cosif", skip_reason="nao_tabular")
+                )
+        return planned
 
     def _convert_olinda(
         self, raw_file: Path, dataset: str, writer: LakeWriter, res: ConvertResult
@@ -608,9 +690,7 @@ class BcbMicrodadosLakeConverter:
         """Convert COSIF balancetes files into Lake Hive format."""
 
         def build(csv_path: Path, name: str):
-            skip = _preamble_skip(
-                csv_path, ("#DATA_BASE", "#DATA", "DATA;", "DATA_BASE", "#")
-            )
+            skip = _preamble_skip(csv_path, _COSIF_HEADER_PREFIXES)
             lf = _scan(csv_path, skip_rows=skip, decimal_comma=True)
             if lf.head(1).collect().height == 0:
                 return None
