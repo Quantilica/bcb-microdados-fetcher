@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- `lake`: a conversão do COSIF abre uma só conexão DuckDB (`LakeWriter.session()`, do `quantilica-analytics` 0.16.0) para todos os grupos de segmento e mês, em vez de uma conexão por grupo. O resultado gravado é o mesmo. A sessão se fecha ao fim da conversão do COSIF. O mínimo do `quantilica-analytics` passa a 0.16.0.
+
 ## [0.7.0] - 2026-11-28
 
 ### Corrigido

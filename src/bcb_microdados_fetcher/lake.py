@@ -1326,50 +1326,57 @@ def _convert_cosif_groups(
         by_month.setdefault((m.info.segmento, m.info.ano, m.info.mes), []).append(m)
 
     partitions_done: dict[Path, tuple[set[str], bool]] = {}
-    for (segmento, ano, mes), month_members in sorted(by_month.items()):
-        variants: dict[tuple[str, ...], list[_CosifMember]] = {}
-        for m in month_members:
-            variants.setdefault(m.info.colunas, []).append(m)
-        base = f"cosif_{segmento}_{ano:04d}{mes:02d}"
-        partitions = {"segmento": segmento, "ano": ano, "mes": f"{mes:02d}"}
-        target = writer.dataset_dir / "/".join(
-            f"{k}={v}" for k, v in partitions.items()
-        )
-        keep, ok = partitions_done.setdefault(target, (set(), True))
-        if len(variants) > 1:
-            logger.warning(
-                "cosif: %s/%04d%02d tem %d esquemas de colunas; um Parquet por esquema",
-                segmento,
-                ano,
-                mes,
-                len(variants),
+    # Uma conexão DuckDB para todos os grupos (``LakeWriter.session()``), em vez
+    # de uma por grupo; fecha ao fim do laço, antes da limpeza.
+    with writer.session():
+        for (segmento, ano, mes), month_members in sorted(by_month.items()):
+            variants: dict[tuple[str, ...], list[_CosifMember]] = {}
+            for m in month_members:
+                variants.setdefault(m.info.colunas, []).append(m)
+            base = f"cosif_{segmento}_{ano:04d}{mes:02d}"
+            partitions = {"segmento": segmento, "ano": ano, "mes": f"{mes:02d}"}
+            target = writer.dataset_dir / "/".join(
+                f"{k}={v}" for k, v in partitions.items()
             )
-        for n, group in enumerate(variants.values(), start=1):
-            group_key = base if n == 1 else f"{base}-v{n}"
-            keep.add(group_key)
-            try:
-                with ExitStack() as stack:
-                    gm = [_group_member(m, stack) for m in group]
-                    options = {
-                        "partitions": partitions,
-                        "contract_version": COSIF_CONTRACT_VERSION,
-                        "converter_version": COSIF_CONVERTER_VERSION,
-                        "prune": not inspection_failed,
-                    }
-                    if writer.is_current_group(group_key, gm, **options):
-                        res.skipped += len(gm)
-                    else:
-                        written = writer.write_group(
-                            group_key, gm, converter="bcb-microdados-fetcher", **options
-                        )
-                        res.converted += len(written.written)
-                        res.skipped += len(written.kept)
-            except Exception as exc:
-                ok = False
-                partitions_done[target] = (keep, False)
-                res.errors.append(f"Erro ao converter COSIF {group_key}: {exc}")
-                continue
-            _legacy_cosif_cleanup(writer.dataset_dir, group)
+            keep, ok = partitions_done.setdefault(target, (set(), True))
+            if len(variants) > 1:
+                logger.warning(
+                    "cosif: %s/%04d%02d tem %d esquemas de colunas; "
+                    "um Parquet por esquema",
+                    segmento,
+                    ano,
+                    mes,
+                    len(variants),
+                )
+            for n, group in enumerate(variants.values(), start=1):
+                group_key = base if n == 1 else f"{base}-v{n}"
+                keep.add(group_key)
+                try:
+                    with ExitStack() as stack:
+                        gm = [_group_member(m, stack) for m in group]
+                        options = {
+                            "partitions": partitions,
+                            "contract_version": COSIF_CONTRACT_VERSION,
+                            "converter_version": COSIF_CONVERTER_VERSION,
+                            "prune": not inspection_failed,
+                        }
+                        if writer.is_current_group(group_key, gm, **options):
+                            res.skipped += len(gm)
+                        else:
+                            written = writer.write_group(
+                                group_key,
+                                gm,
+                                converter="bcb-microdados-fetcher",
+                                **options,
+                            )
+                            res.converted += len(written.written)
+                            res.skipped += len(written.kept)
+                except Exception as exc:
+                    ok = False
+                    partitions_done[target] = (keep, False)
+                    res.errors.append(f"Erro ao converter COSIF {group_key}: {exc}")
+                    continue
+                _legacy_cosif_cleanup(writer.dataset_dir, group)
     if not inspection_failed:
         for target, (keep, ok) in partitions_done.items():
             if ok:

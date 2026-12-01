@@ -479,3 +479,28 @@ def test_revisao_de_layout_nova_reconverte_uma_vez(
     r3 = converter.convert(raw, lake, datasets=alvos)
     assert (r3.converted, r3.skipped, r3.errors) == (0, esperado, [])
     assert leituras == []
+
+
+def test_cosif_grupos_da_conversao_dividem_uma_conexao_duckdb(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Os grupos do cosif passam por ``LakeWriter.session()``: uma conexão DuckDB
+    para a conversão, não uma por grupo."""
+    import duckdb
+
+    abertas: list[int] = []
+    original = duckdb.connect
+
+    def espiar(*args, **kwargs):
+        abertas.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(duckdb, "connect", espiar)
+    raw, lake = tmp_path / "raw", tmp_path / "lake"
+    build_raw(raw)
+
+    res = converter.convert(raw, lake, datasets=["cosif"])
+
+    assert not res.errors, res.errors
+    assert len(list((lake / "bcb-microdados" / "cosif").rglob("*.parquet"))) >= 3
+    assert len(abertas) == 1
