@@ -1222,7 +1222,7 @@ def _cosif_do_lake(
         return False
 
     contados = 0
-    conferidos: list[tuple[Path, str, dict[str, Any], list[GroupMember]]] = []
+    conferidos: list[tuple[Path, str, dict[str, Any], list[str]]] = []
     for path, (group_key, entradas) in grupos.items():
         membros = [k for k in entradas if k in brutos]
         if not membros:
@@ -1257,11 +1257,11 @@ def _cosif_do_lake(
         ):
             return False
         contados += len(gm)
-        conferidos.append((path, group_key, partitions, gm))
+        conferidos.append((path, group_key, partitions, membros))
 
     res.skipped += contados
     keep_por_pasta: dict[Path, set[str]] = {}
-    for path, group_key, partitions, _ in conferidos:
+    for path, group_key, partitions, chaves in conferidos:
         keep_por_pasta.setdefault(path.parent, set()).add(group_key)
         _legacy_cosif_cleanup(
             dataset_dir,
@@ -1274,7 +1274,7 @@ def _cosif_do_lake(
                     brutos[k][1],
                     CosifInfo(partitions["segmento"], partitions["ano"], 0, ()),
                 )
-                for k in membros
+                for k in chaves
             ],
         )
     for pasta, keep in keep_por_pasta.items():
