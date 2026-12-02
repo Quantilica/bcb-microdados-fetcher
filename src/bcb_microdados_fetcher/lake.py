@@ -16,7 +16,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 try:
     import polars as pl
@@ -134,12 +134,15 @@ _ESTBAN_TEXTO = {c: pl.Utf8 for c in ("CNPJ", "AGENCIA")}
 _CHUNK = 1 << 20
 
 
-def _c1_passthrough(exc: UnicodeDecodeError) -> tuple[str, int]:
+def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
     """Bytes que o cp1252 deixa indefinidos (0x81, 0x8D, 0x8F, 0x90, 0x9D) viram o
     caractere C1 de mesmo codigo (mapeamento latin-1): sem perda e sem U+FFFD."""
-    if exc.encoding.lower().replace("-", "").replace("_", "") != "cp1252":
-        raise exc
-    return "".join(chr(b) for b in exc.object[exc.start : exc.end]), exc.end
+    # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
+    # ``UnicodeDecodeError`` (o handler e do decodificador).
+    assert isinstance(err, UnicodeDecodeError)
+    if err.encoding.lower().replace("-", "").replace("_", "") != "cp1252":
+        raise err
+    return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
 
 
 codecs.register_error("quantilica_c1", _c1_passthrough)
@@ -589,7 +592,9 @@ class BcbMicrodadosLakeConverter:
 
         # Find current raw files
         all_raw_files = [f for f in input_path.rglob("*") if f.is_file()]
-        active_files = select_current(all_raw_files)
+        # ``select_current`` devolve o mesmo tipo que recebe; o TypeVar restrito a
+        # ``PurePath`` faz o pyright ler ``PurePath``.
+        active_files = cast("list[Path]", select_current(all_raw_files))
 
         # Formatos gemeos de uma mesma publicacao (x@D.csv e x@D.zip) ficam os dois:
         # um nao substitui o outro, entao a limpeza de chaves antigas nao se aplica.
@@ -1256,20 +1261,20 @@ def _cosif_do_lake(
 
     res.skipped += contados
     keep_por_pasta: dict[Path, set[str]] = {}
-    for path, group_key, partitions, gm in conferidos:
+    for path, group_key, partitions, _ in conferidos:
         keep_por_pasta.setdefault(path.parent, set()).add(group_key)
         _legacy_cosif_cleanup(
             dataset_dir,
             [
                 _CosifMember(
-                    brutos[g.key][0],
+                    brutos[k][0],
                     None,
                     "",
-                    g.key,
-                    brutos[g.key][1],
+                    k,
+                    brutos[k][1],
                     CosifInfo(partitions["segmento"], partitions["ano"], 0, ()),
                 )
-                for g in gm
+                for k in membros
             ],
         )
     for pasta, keep in keep_por_pasta.items():
