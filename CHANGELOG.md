@@ -7,6 +7,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.7.2] - 2026-12-05
+
+### Corrigido
+
+- **Download descartado por geração anterior aparece como pulado.** O descarte de um arquivo cuja geração é anterior à vigente passava por sucesso no resumo do `sync`, sem o motivo. Agora a entrada sai em `skipped_items` com `geracao-descartada` (requer `quantilica-cli` 0.33 ou superior; com um host mais antigo o comportamento anterior se mantém).
+
+
 ### Alterado
 
 - Piso de `quantilica-core` na dependência base sobe de 0.19.0 para 0.24.0, o mesmo do extra `docs`.

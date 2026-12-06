@@ -1,6 +1,6 @@
 [project]
 name = "bcb-microdados-fetcher"
-version = "0.7.1"
+version = "0.7.2"
 description = "Coletor e conversor Lake Hive de microdados do Banco Central (SCR, ESTBAN, COSIF)"
 readme = "README.md"
 authors = [
@@ -56,7 +56,7 @@ dev = [
     "ruff>=0.9.0",
     "pytest>=8.0.0",
     "pytest-cov",
-    "quantilica-cli>=0.17.0",
+    "quantilica-cli>=0.33.0",
     "quantilica-core[docs]>=0.24.0",
     "typer>=0.15.0",
     "rich>=13.0.0",
