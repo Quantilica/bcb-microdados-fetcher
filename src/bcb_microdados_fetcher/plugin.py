@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import threading
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,10 @@ class BcbMicrodadosApp(FetcherApp):
         super().__init__(*args, **kwargs)
         #: grupo -> falhas de descoberta vistas ao listar os grupos pedidos.
         self._falhas_descoberta: dict[str, list[str]] = {}
+        #: caminhos devolvidos por downloads cuja geração foi descartada; o
+        #: gancho ``download_skip_reason`` os consome (threads de ``sync``).
+        self._descartados: set[Path] = set()
+        self._descartados_lock = threading.Lock()
         self.list_datasets = self.listar_grupo
 
     def listar_grupo(self, group: str) -> list[dict[str, Any]]:
@@ -129,8 +134,24 @@ class BcbMicrodadosApp(FetcherApp):
         return downloaded, total + len(erros_descoberta), errors + erros_descoberta
 
     def _download_file(self, url: str, output: Path, *args: Any, **kwargs: Any) -> Path:
-        saved = super()._download_file(url, output, *args, **kwargs)
-        return manter_geracao_vigente(Path(saved))
+        saved = Path(super()._download_file(url, output, *args, **kwargs))
+        final = manter_geracao_vigente(saved)
+        if final != saved:
+            with self._descartados_lock:
+                self._descartados.add(final)
+        return final
+
+    def download_skip_reason(self, entry: dict[str, Any], path: Path) -> str | None:
+        """Motivo do descarte, se o download devolveu a versão vigente anterior.
+
+        Consome o registro: o arquivo baixado tinha geração anterior e não foi
+        mantido, então a entrada não conta como baixada (nem como erro).
+        """
+        with self._descartados_lock:
+            if Path(path) in self._descartados:
+                self._descartados.discard(Path(path))
+                return MOTIVO_GERACAO_DESCARTADA
+        return None
 
 
 fetcher = BcbMicrodadosApp(

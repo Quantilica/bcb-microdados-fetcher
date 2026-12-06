@@ -234,3 +234,71 @@ def test_check_sem_versao_anterior_mantem_o_motivo_do_host(
     finally:
         fetcher.client = antes
         cliente.close()
+
+
+def _prepara_geracao(tmp_path: Path, geracao: str) -> bytes:
+    pasta = tmp_path / "estban"
+    pasta.mkdir()
+    _arquivo(pasta, "estban_agencia_2023-06@20240201.zip", "2024-02-01")
+    modelo = _arquivo(pasta, "origem.zip", geracao)
+    corpo = modelo.read_bytes()
+    modelo.unlink()
+    Path(f"{modelo}.manifest.json").unlink()
+    return corpo
+
+
+def _sync_estban(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corpo: bytes
+) -> tuple[Any, dict[str, Any]]:
+    import json
+
+    from typer.testing import CliRunner
+
+    from bcb_microdados_fetcher.plugin import app
+
+    monkeypatch.setattr(fetcher, "list_datasets", lambda _g: [dict(_ENTRADA)])
+    cliente = _servidor_geracao_antiga(corpo, [])
+    monkeypatch.setattr(fetcher, "client", cliente)
+    resumo = tmp_path / "summary.json"
+    try:
+        res = CliRunner().invoke(
+            app,
+            ["sync", "estban", "-o", str(tmp_path), "--summary-json", str(resumo)],
+        )
+    finally:
+        cliente.close()
+    return res, json.loads(resumo.read_text(encoding="utf-8"))
+
+
+def test_sync_geracao_antiga_vira_skipped_e_nao_erro(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpo = _prepara_geracao(tmp_path, "2023-10-16")
+    res, dados = _sync_estban(tmp_path, monkeypatch, corpo)
+    assert res.exit_code == 0, res.output
+    assert dados["errors"] == [] and dados["failed"] == 0
+    assert [(i["id"], i["reason"]) for i in dados["skipped_items"]] == [
+        (_ENTRADA["id"], "geracao-descartada")
+    ]
+    assert dados["downloaded"] == 0
+
+
+def test_sync_geracao_nova_baixa_sem_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corpo = _prepara_geracao(tmp_path, "2025-01-01")
+    res, dados = _sync_estban(tmp_path, monkeypatch, corpo)
+    assert res.exit_code == 0, res.output
+    assert dados["errors"] == [] and dados["skipped_items"] == []
+    assert dados["downloaded"] == 1
+
+
+def test_download_skip_reason_so_para_geracao_descartada(tmp_path: Path) -> None:
+    vigente = tmp_path / "estban_agencia_2023-06@20240201.zip"
+    assert fetcher.download_skip_reason(dict(_ENTRADA), vigente) is None
+    with fetcher._descartados_lock:
+        fetcher._descartados.add(vigente)
+    assert fetcher.download_skip_reason(dict(_ENTRADA), vigente) == (
+        "geracao-descartada"
+    )
+    assert fetcher.download_skip_reason(dict(_ENTRADA), vigente) is None
