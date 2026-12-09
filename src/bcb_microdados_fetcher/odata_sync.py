@@ -1,0 +1,425 @@
+"""Sync incremental dos conjuntos OData do Olinda (Focus e taxas de juros).
+
+Cada conjunto vira um arquivo JSON por ano da data-chave
+(``expectativas_selic_2026.json``) ou, nas dimensões, um arquivo só
+(``juros_parametros_consulta.json``). O nome é estável (sem carimbo ``@data``): o
+arquivo do ano corrente é reescrito no lugar a cada coleta.
+
+O Olinda não manda ``ETag`` nem ``Last-Modified``, recusa ``HEAD`` e ``/$count`` e
+fica lento no ``$skip`` profundo. Por isso a coleta é por intervalo da chave
+(``quantilica.core.odata``): pede ``Data ge <início> and Data le <fim do ano>``, na
+ordem da chave natural da linha, e continua da última chave vista.
+
+- Ano fechado há mais de ``window_days`` dias, com arquivo verificado depois disso:
+  congelado, sem consulta nenhuma.
+- Ano corrente (ou recém-fechado): rebaixa só a janela, isto é, a partir de
+  ``última chave guardada - window_days`` (as revisões retroativas caem nela), e
+  troca no arquivo as linhas dessa janela. Conjunto pequeno (``window_days=None``)
+  rebaixa o ano inteiro.
+- O arquivo só é reescrito se o conteúdo mudou (a serialização é determinística: ordem
+  por chave e linha). Sem mudança, o arquivo e o sha256 ficam como estão e o lake não
+  reconverte; só o sidecar registra a nova verificação. É o que o detector de
+  regeração do core (CSV) faz para os CSV, aqui sobre as linhas do JSON.
+- Uma janela que volta vazia, ou muito menor do que já havia, é erro e não apaga
+  nada: a fonte instável não esvazia o arquivo.
+- Tudo é escrito num temporário e trocado de uma vez; uma interrupção no meio da
+  paginação não deixa arquivo pela metade, e a execução seguinte recomeça a entrada
+  (um ano de um conjunto), sem duplicar linha.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import logging
+import os
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any, Literal
+
+from quantilica.core.exceptions import FetchError
+from quantilica.core.manifests import (
+    DownloadManifest,
+    SourceMetadata,
+    read_manifest_sidecar,
+    write_manifest_sidecar,
+)
+from quantilica.core.odata import PageFetcher, iter_odata_key_pages
+
+from .constants import OLINDA_PAGE_SIZE, OlindaDataset
+
+logger = logging.getLogger(__name__)
+
+__all__ = [
+    "OLINDA_ODATA_PROTOCOL",
+    "SyncOutcome",
+    "SyncStatus",
+    "is_frozen",
+    "read_rows",
+    "serialize_rows",
+    "sync_olinda_entry",
+]
+
+#: valor de ``extra["protocol"]`` das entradas servidas por este módulo.
+OLINDA_ODATA_PROTOCOL = "olinda-odata"
+#: nome gravado em ``DownloadManifest.normalizer`` junto do ``content_sha256``.
+NORMALIZER = "olinda-rows-v1"
+#: abaixo desta fração das linhas que já havia na janela, a resposta é recusada.
+_ENCOLHIMENTO_MINIMO = 0.8
+_ENCOLHIMENTO_AMOSTRA = 50
+
+SyncStatus = Literal[
+    "created", "updated", "unchanged", "empty", "frozen", "verified-today"
+]
+
+
+@dataclass(frozen=True)
+class SyncOutcome:
+    """O que a coleta de uma entrada fez."""
+
+    status: SyncStatus
+    path: Path
+    #: linhas do arquivo depois da coleta (0 se não há arquivo).
+    rows: int = 0
+    #: linhas baixadas da fonte nesta execução.
+    fetched: int = 0
+    #: primeira chave pedida (``None`` quando não houve consulta ou é dimensão).
+    window_start: str | None = None
+    pages: int = 0
+
+    @property
+    def changed(self) -> bool:
+        """Se o arquivo foi criado ou reescrito."""
+        return self.status in ("created", "updated")
+
+
+def read_rows(path: Path) -> list[dict[str, Any]]:
+    """Linhas de ``value`` do JSON de um conjunto (``[]`` se o arquivo não existe)."""
+    if not path.exists():
+        return []
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    rows = payload.get("value") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        raise FetchError(f"{path.name}: JSON sem lista em 'value'")
+    return rows
+
+
+def _sort_key(spec: OlindaDataset) -> Callable[[Mapping[str, Any]], tuple[str, str]]:
+    def key(row: Mapping[str, Any]) -> tuple[str, str]:
+        chave = str(row.get(spec.key, "")) if spec.key else ""
+        return chave, json.dumps(row, ensure_ascii=False, sort_keys=True)
+
+    return key
+
+
+def serialize_rows(spec: OlindaDataset, rows: Sequence[Mapping[str, Any]]) -> bytes:
+    """JSON determinístico do conjunto: ``{"value": [...]}`` com uma linha por linha.
+
+    Ordem por chave e por conteúdo da linha, de modo que o mesmo conjunto de linhas
+    gera sempre os mesmos bytes (e o mesmo sha256), qualquer que seja a ordem em que
+    a fonte as devolveu.
+    """
+    ordered = sorted(rows, key=_sort_key(spec))
+    body = ",\n".join(json.dumps(r, ensure_ascii=False) for r in ordered)
+    return f'{{"value":[\n{body}\n]}}\n'.encode()
+
+
+def _year_bounds(spec: OlindaDataset, year: int) -> tuple[str, str]:
+    if spec.monthly_key:
+        return f"{year}-01", f"{year}-12"
+    return f"{year}-01-01", f"{year}-12-31"
+
+
+def _last_key(spec: OlindaDataset, rows: Sequence[Mapping[str, Any]]) -> str | None:
+    if not spec.key:
+        return None
+    chaves = [str(r[spec.key]) for r in rows if r.get(spec.key) is not None]
+    return max(chaves) if chaves else None
+
+
+def is_frozen(
+    spec: OlindaDataset, year: int | None, path: Path, today: dt.date
+) -> str | None:
+    """Motivo de a entrada dispensar consulta (``None`` se precisa consultar).
+
+    - ``"frozen"``: o ano fechou e o arquivo foi verificado depois da janela de
+      rebaixa que o sucede, então nada mais muda nele.
+    - ``"verified-today"``: o arquivo já foi verificado hoje (segunda execução do
+      dia, ou retomada depois de uma interrupção).
+
+    Sem arquivo, sem sidecar ou sem a data de verificação a resposta é ``None``.
+    Dimensão (sem chave de data) sempre consulta, exceto na verificação do dia.
+    """
+    if not path.exists():
+        return None
+    manifest = read_manifest_sidecar(path)
+    verified = (manifest.metadata or {}).get("verified_on") if manifest else None
+    if not isinstance(verified, str):
+        return None
+    try:
+        verified_on = dt.date.fromisoformat(verified)
+    except ValueError:
+        return None
+    if verified_on == today:
+        return "verified-today"
+    if spec.key is None or year is None:
+        return None
+    closing = dt.date(year, 12, 31) + dt.timedelta(days=spec.window_days or 0)
+    return "frozen" if verified_on > closing else None
+
+
+def _window_start(
+    spec: OlindaDataset,
+    year: int,
+    existing: Sequence[Mapping[str, Any]],
+    *,
+    force: bool,
+) -> str:
+    """Primeira chave a pedir: o início do ano, ou a janela de rebaixa."""
+    first, _ = _year_bounds(spec, year)
+    last = _last_key(spec, existing)
+    if force or spec.window_days is None or last is None:
+        return first
+    if spec.monthly_key:
+        return first
+    from_day = dt.date.fromisoformat(last[:10]) - dt.timedelta(days=spec.window_days)
+    return max(first, from_day.isoformat())
+
+
+def _fetch_dimension(
+    fetch: PageFetcher, page_size: int
+) -> tuple[list[dict[str, Any]], int]:
+    top = max(page_size, 100_000)
+    rows = [dict(r) for r in fetch({"$top": str(top)})]
+    if len(rows) >= top:
+        raise FetchError(
+            f"dimensão com {len(rows)} linhas, o limite de uma consulta: "
+            "resposta possivelmente truncada"
+        )
+    return rows, 1
+
+
+def _fetch_year(
+    fetch: PageFetcher,
+    spec: OlindaDataset,
+    year: int,
+    start: str,
+    page_size: int,
+) -> tuple[list[dict[str, Any]], int]:
+    assert spec.key is not None
+    _, stop = _year_bounds(spec, year)
+    rows: list[dict[str, Any]] = []
+    pages = 0
+    for page in iter_odata_key_pages(
+        fetch,
+        key=spec.key,
+        page_size=page_size,
+        start=start,
+        stop=stop,
+        unique_key=False,
+        tiebreak=spec.order,
+    ):
+        pages += 1
+        rows.extend(dict(r) for r in page)
+    return rows, pages
+
+
+def _guard_shrink(
+    spec: OlindaDataset,
+    year: int | None,
+    start: str | None,
+    existing: Sequence[Mapping[str, Any]],
+    fetched: Sequence[Mapping[str, Any]],
+    *,
+    force: bool,
+) -> None:
+    """Recusa a resposta vazia ou muito menor do que o que já havia na janela."""
+    if spec.key and start is not None:
+        antes = [r for r in existing if str(r.get(spec.key, "")) >= start]
+    else:
+        antes = list(existing)
+    if not antes:
+        return
+    if not fetched:
+        raise FetchError(
+            f"{spec.dataset} {year or ''}: a fonte devolveu zero linhas para uma "
+            f"janela que tinha {len(antes)}; o arquivo foi mantido"
+        )
+    if (
+        not force
+        and len(antes) >= _ENCOLHIMENTO_AMOSTRA
+        and len(fetched) < _ENCOLHIMENTO_MINIMO * len(antes)
+    ):
+        raise FetchError(
+            f"{spec.dataset} {year or ''}: a fonte devolveu {len(fetched)} linhas "
+            f"para uma janela que tinha {len(antes)}; o arquivo foi mantido "
+            "(use --force se a redução é real)"
+        )
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _write_manifest(
+    path: Path,
+    spec: OlindaDataset,
+    *,
+    url: str,
+    source_id: str,
+    producer: str,
+    rows: Sequence[Mapping[str, Any]],
+    today: dt.date,
+    window_start: str | None,
+    content_sha256: str,
+) -> None:
+    manifest = DownloadManifest.from_file(
+        source_id=source_id,
+        dataset_id=spec.group,
+        url=url,
+        file_path=path,
+        path=path.name,
+        producer=producer,
+        metadata={
+            "entity_set": spec.entity_set,
+            "rows": len(rows),
+            "last_key": _last_key(spec, rows),
+            "window_start": window_start,
+            "window_days": spec.window_days,
+            "verified_on": today.isoformat(),
+        },
+    )
+    manifest = replace(
+        manifest,
+        source_meta=SourceMetadata(
+            content_type="application/json",
+            content_length=manifest.size_bytes,
+            requested_url=url,
+            modified_source="coleta",
+        ),
+        content_sha256=content_sha256,
+        normalizer=NORMALIZER,
+    )
+    write_manifest_sidecar(path, manifest)
+
+
+class _Recorder:
+    """Embrulha o ``fetch_page`` para guardar a URL da primeira página."""
+
+    def __init__(self, fetch: PageFetcher) -> None:
+        self.fetch = fetch
+        self.first: dict[str, str] | None = None
+
+    def __call__(self, params: Mapping[str, str]) -> Sequence[Mapping[str, Any]]:
+        if self.first is None:
+            self.first = dict(params)
+        return self.fetch(params)
+
+
+def sync_olinda_entry(
+    fetch: PageFetcher,
+    spec: OlindaDataset,
+    year: int | None,
+    path: Path,
+    *,
+    today: dt.date | None = None,
+    force: bool = False,
+    page_size: int = OLINDA_PAGE_SIZE,
+    source_id: str = "bcb-microdados",
+    producer: str = "bcb-microdados",
+    url_for: Callable[[Mapping[str, str]], str] | None = None,
+) -> SyncOutcome:
+    """Coleta uma entrada (um ano de um conjunto, ou uma dimensão) e grava ``path``.
+
+    Args:
+        fetch: ``fetch_page(params)`` do conjunto (``olinda_page_fetcher``).
+        spec: O conjunto.
+        year: O ano da chave; ``None`` para dimensão.
+        path: O JSON de destino (nome estável).
+        today: Hoje (injetável nos testes).
+        force: Rebaixa o ano inteiro e ignora a verificação do dia e o
+            congelamento do ano fechado.
+        page_size: ``$top`` de cada página.
+        source_id: Fonte do manifesto.
+        producer: Produtor do manifesto.
+        url_for: Monta a URL de uma página a partir dos parâmetros (para o manifesto).
+
+    Raises:
+        FetchError: A fonte devolveu vazio ou muito menos linhas do que já havia
+            na janela, ou um JSON fora do formato; o arquivo anterior fica como está.
+        ODataPaginationError: A fonte ignorou o filtro de chave.
+    """
+    today = today or dt.date.today()
+    if not force:
+        motivo = is_frozen(spec, year, path, today)
+        if motivo == "frozen":
+            return SyncOutcome("frozen", path)
+        if motivo == "verified-today":
+            return SyncOutcome("verified-today", path)
+
+    existing = read_rows(path)
+    recorder = _Recorder(fetch)
+    if spec.key is None:
+        start: str | None = None
+        fetched, pages = _fetch_dimension(recorder, page_size)
+        kept: list[dict[str, Any]] = []
+    else:
+        if year is None:
+            raise ValueError(f"{spec.dataset}: entrada com chave de data exige o ano")
+        start = _window_start(spec, year, existing, force=force)
+        fetched, pages = _fetch_year(recorder, spec, year, start, page_size)
+        kept = [r for r in existing if str(r.get(spec.key, "")) < start]
+
+    _guard_shrink(spec, year, start, existing, fetched, force=force)
+    merged = [*kept, *fetched]
+    if not merged:
+        return SyncOutcome("empty", path, window_start=start, pages=pages)
+
+    data = serialize_rows(spec, merged)
+    digest = hashlib.sha256(data).hexdigest()
+    first_params = recorder.first or {}
+    url = url_for(first_params) if url_for else spec.url
+    unchanged = (
+        path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    )
+    if not unchanged:
+        _write_atomic(path, data)
+    _write_manifest(
+        path,
+        spec,
+        url=url,
+        source_id=source_id,
+        producer=producer,
+        rows=merged,
+        today=today,
+        window_start=start,
+        content_sha256=digest,
+    )
+    status: SyncStatus = (
+        "unchanged" if unchanged else ("updated" if existing else "created")
+    )
+    logger.info(
+        "%s %s: %s (%d linhas no arquivo, %d baixadas em %d página(s))",
+        spec.dataset,
+        year or "",
+        status,
+        len(merged),
+        len(fetched),
+        pages,
+    )
+    return SyncOutcome(
+        status,
+        path,
+        rows=len(merged),
+        fetched=len(fetched),
+        window_start=start,
+        pages=pages,
+    )

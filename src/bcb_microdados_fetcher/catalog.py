@@ -7,6 +7,10 @@
   a SPA do BCB (HTML), mas a listagem JSON interna segue respondendo
   (``conteudosite`` -> ``Documentos/byListGuid``). O catálogo usa sempre a ``Url`` da
   listagem, nunca monta o nome do arquivo.
+- **Focus (``expectativas``) e taxas de juros (``juros``)**: conjuntos de entidades
+  OData do Olinda. O catálogo é estático (um conjunto e um ano por entrada, do primeiro
+  ano com dados até o corrente) e a descoberta só confere o documento do serviço
+  (os conjuntos esperados existem, e os novos são avisados).
 """
 
 from __future__ import annotations
@@ -19,20 +23,27 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ._catalog_base import DatasetEntry, GroupInfo, annual_datasets
-from .client import BcbMicrodadosClient
+from .client import BcbMicrodadosClient, olinda_url
 from .constants import (
     BCB_BASE_URL,
     COSIF_IDENTIFICADOR,
     COSIF_SEGMENTOS,
     ESTBAN_IDENTIFICADOR,
     ESTBAN_PASTAS,
+    EXPECTATIVAS_DATASETS,
+    EXPECTATIVAS_URL,
+    JUROS_DATASETS,
+    OLINDA_PAGE_SIZE,
     PIX_MUNICIPIO_URL_TEMPLATE,
     PIX_START,
     SCR_START_YEAR,
     SCR_SUBREGIAO_START,
     SCR_SUBREGIAO_URL_TEMPLATE,
     SCR_URL_TEMPLATE,
+    TAXA_JUROS_URL,
+    OlindaDataset,
 )
+from .odata_sync import OLINDA_ODATA_PROTOCOL
 
 __all__ = [
     "DatasetEntry",
@@ -108,6 +119,89 @@ def _build_olinda_entries(
     return entries
 
 
+#: grupos de conjuntos de entidades OData (um arquivo por ano da chave de data).
+ODATA_GROUPS: dict[str, dict[str, Any]] = {
+    "expectativas": {
+        "name": "Focus — expectativas de mercado (Olinda Expectativas)",
+        "datasets": EXPECTATIVAS_DATASETS,
+        "service_url": EXPECTATIVAS_URL,
+    },
+    "juros": {
+        "name": "Taxas de juros por instituição (Olinda taxaJuros)",
+        "datasets": JUROS_DATASETS,
+        "service_url": TAXA_JUROS_URL,
+        # mesmas linhas de ``ConsultaUnificada``, mas com ``codigoSegmento`` e
+        # ``codigoModalidade`` nulos: não é coletado.
+        "ignored": frozenset({"TaxasJurosDiariaPorInicioPeriodo"}),
+    },
+}
+
+
+def _odata_entry(
+    spec: OlindaDataset, year: int | None, *, page_size: int = OLINDA_PAGE_SIZE
+) -> DatasetEntry:
+    """A entrada de um ano de um conjunto OData (``year=None``: dimensão)."""
+    extra = {
+        "stable_name": True,
+        "protocol": OLINDA_ODATA_PROTOCOL,
+        "entity_set": spec.entity_set,
+    }
+    if spec.key is None or year is None:
+        return DatasetEntry(
+            id=spec.dataset,
+            base_id=spec.dataset,
+            name=spec.name,
+            url=olinda_url(spec.url, {"$top": "100000", "$format": "json"}),
+            ext="json",
+            group=spec.group,
+            extra=extra,
+        )
+    first, last = (
+        (f"{year}-01", f"{year}-12")
+        if spec.monthly_key
+        else (
+            f"{year}-01-01",
+            f"{year}-12-31",
+        )
+    )
+    url = olinda_url(
+        spec.url,
+        {
+            "$filter": f"{spec.key} ge '{first}' and {spec.key} le '{last}'",
+            "$orderby": ",".join([spec.key, *spec.order]),
+            "$top": str(page_size),
+            "$format": "json",
+        },
+    )
+    return DatasetEntry(
+        id=f"{spec.dataset}_{year}",
+        base_id=spec.dataset,
+        name=f"{spec.name} ({year})",
+        url=url,
+        ext="json",
+        group=spec.group,
+        year=year,
+        extra=extra,
+    )
+
+
+def _build_odata_entries(
+    group: str, *, today: dt.date | None = None
+) -> list[DatasetEntry]:
+    """Um arquivo por conjunto e ano (do primeiro ano com dados ao corrente)."""
+    today = today or dt.date.today()
+    entries: list[DatasetEntry] = []
+    for spec in ODATA_GROUPS[group]["datasets"]:
+        if spec.key is None:
+            entries.append(_odata_entry(spec, None))
+            continue
+        assert spec.start_year is not None
+        entries.extend(
+            _odata_entry(spec, year) for year in range(spec.start_year, today.year + 1)
+        )
+    return entries
+
+
 def _build_all_groups() -> dict[str, GroupInfo]:
     """Assemble all dataset groups (ESTBAN/COSIF só existem via descoberta)."""
     return {
@@ -123,6 +217,10 @@ def _build_all_groups() -> dict[str, GroupInfo]:
         "cosif": GroupInfo(
             name="COSIF — Balancetes e Balanços Patrimoniais", entries=[]
         ),
+        **{
+            group: GroupInfo(name=meta["name"], entries=_build_odata_entries(group))
+            for group, meta in ODATA_GROUPS.items()
+        },
     }
 
 
@@ -143,6 +241,10 @@ GROUP_ALIASES: dict[str, str] = {
     "pix": "pix_municipio_transacoes",
     "pix_municipio": "pix_municipio_transacoes",
     "scr_risco": "scr_sub_regiao",
+    "focus": "expectativas",
+    "expectativas_focus": "expectativas",
+    "taxas_juros": "juros",
+    "taxa_juros": "juros",
 }
 
 
@@ -174,6 +276,11 @@ class DiscoveryReport:
     scr_inconclusive: list[int] = field(default_factory=list)
     #: meses Olinda (pix, scr_sub_regiao) sem resposta conclusiva (mantidos).
     olinda_inconclusive: list[str] = field(default_factory=list)
+    #: conjuntos de entidades que o serviço publica e o catálogo não declara
+    #: (``serviço/conjunto``): aviso, nada a baixar até alguém decidir.
+    odata_novos: list[str] = field(default_factory=list)
+    #: serviços OData cujo documento não respondeu (a conferência não foi feita).
+    odata_inconclusive: list[str] = field(default_factory=list)
 
     @property
     def errors(self) -> int:
@@ -285,14 +392,58 @@ def _discover_listing(
     return tronco, guid
 
 
+def _check_odata_services(api: BcbMicrodadosClient, report: DiscoveryReport) -> None:
+    """Confere o documento de cada serviço OData contra os conjuntos declarados.
+
+    Um conjunto declarado que o serviço não lista é falha do grupo (o catálogo
+    envelheceu); um que o serviço lista e o catálogo não declara vai a
+    ``odata_novos``. Documento que não responde só marca ``odata_inconclusive``: o
+    catálogo é estático e o ``sync`` não depende dele.
+    """
+    for group, meta in ODATA_GROUPS.items():
+        try:
+            published = api.list_entity_sets(meta["service_url"])
+        except Exception as exc:
+            logger.warning("BCB: documento do serviço %s falhou: %s", group, exc)
+            report.odata_inconclusive.append(group)
+            continue
+        declared = {d.entity_set for d in meta["datasets"]}
+        ignored = meta.get("ignored", frozenset())
+        for missing in sorted(declared - published):
+            report.fail(
+                group,
+                f"{group}/{missing}",
+                "conjunto de entidades ausente do documento do serviço",
+            )
+        for novo in sorted(published - declared - ignored):
+            logger.warning("BCB: %s publica o conjunto %s, não declarado", group, novo)
+            report.odata_novos.append(f"{group}/{novo}")
+
+
 def discover(
-    client: BcbMicrodadosClient | None = None, *, scr: bool = True
+    client: BcbMicrodadosClient | None = None,
+    *,
+    scr: bool = True,
+    odata_services: bool = False,
 ) -> DiscoveryReport:
-    """Monta o catálogo a partir da listagem real do BCB (ESTBAN, COSIF e SCR)."""
+    """Monta o catálogo a partir da listagem real do BCB (ESTBAN, COSIF e SCR).
+
+    Com ``odata_services``, confere também o documento dos serviços do Focus e das
+    taxas de juros (``refresh_discovery`` liga). Os catálogos desses dois grupos são
+    estáticos e entram sempre.
+    """
     api = client or BcbMicrodadosClient()
     report = DiscoveryReport(
-        entries={"scr": [], "estban": [], "cosif": [], **{g: [] for g in OLINDA_GROUPS}}
+        entries={
+            "scr": [],
+            "estban": [],
+            "cosif": [],
+            **{g: [] for g in OLINDA_GROUPS},
+            **{g: _build_odata_entries(g) for g in ODATA_GROUPS},
+        }
     )
+    if odata_services:
+        _check_odata_services(api, report)
 
     plans: list[tuple[str, str, list[tuple[str, str, str, dict[str, Any]]]]] = [
         (
@@ -431,7 +582,7 @@ _REPORT: DiscoveryReport | None = None
 def refresh_discovery(client: BcbMicrodadosClient | None = None) -> DiscoveryReport:
     """Executa a descoberta e passa a servir ``list_datasets`` com ela."""
     global _REPORT
-    _REPORT = discover(client)
+    _REPORT = discover(client, odata_services=True)
     return _REPORT
 
 
@@ -468,7 +619,10 @@ def group_failures(group: str) -> list[str]:
 
 def _group_entries(group: str) -> list[dict[str, Any]]:
     if _REPORT is not None and (
-        group == "scr" or group in OLINDA_GROUPS or _REPORT.entries.get(group)
+        group == "scr"
+        or group in OLINDA_GROUPS
+        or group in ODATA_GROUPS
+        or _REPORT.entries.get(group)
     ):
         return [e.to_dict() for e in _REPORT.entries.get(group, [])]
     return list(GROUPS[group]["entries"])

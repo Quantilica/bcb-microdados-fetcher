@@ -41,6 +41,11 @@ class DataRepository(BaseDataRepository):
             # Olinda não devolve Last-Modified: sem carimbo @data o nome mudaria
             # todo dia e o arquivo seria baixado de novo. Reforçar com --force.
             return self.storage.path_for(f"{group}/{base_id}_{year}-{month:02d}.{ext}")
+        if extra.get("stable_name") and month is None:
+            # Conjuntos OData do Olinda (Focus, juros): um arquivo por ano da chave
+            # de data, ou um só na dimensão, reescrito no lugar pelo sync incremental.
+            stem = base_id if year is None else f"{base_id}_{year}"
+            return self.storage.path_for(f"{group}/{stem}.{ext}")
 
         if year is None:
             filename = stamp_filename(base_id, ext, timestamp)

@@ -145,6 +145,8 @@ def test_list_datasets_serve_descoberta(monkeypatch: pytest.MonkeyPatch) -> None
         "cosif",
         "pix_municipio_transacoes",
         "scr_sub_regiao",
+        "expectativas",
+        "juros",
     }
     monkeypatch.setattr(catalog, "_REPORT", None)
     assert catalog.list_datasets("estban") == []  # BCB_DISCOVER=0: sem rede

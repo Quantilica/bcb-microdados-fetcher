@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 BCB_BASE_URL = "https://www.bcb.gov.br"
@@ -106,6 +107,212 @@ SCR_SUBREGIAO_URL_TEMPLATE = (
 # responde desde 2006-01 (200501 vem vazio).
 PIX_START = (2020, 11)
 SCR_SUBREGIAO_START = (2006, 1)
+
+
+OLINDA_HOST = "olinda.bcb.gov.br"
+EXPECTATIVAS_URL = OLINDA_BASE + "/Expectativas/versao/v1/odata"
+TAXA_JUROS_URL = OLINDA_BASE + "/taxaJuros/versao/v2/odata"
+
+#: Tamanho da página dos conjuntos de entidades (``$top``): o Olinda aceita 100 mil,
+#: mas 20 mil linhas por página mantêm a resposta em poucos segundos.
+OLINDA_PAGE_SIZE = 20_000
+#: Janela de rebaixa do sync incremental: os últimos 14 dias antes da última data
+#: já guardada voltam a ser baixados a cada execução (revisões retroativas).
+JANELA_REBAIXA_DIAS = 14
+
+
+@dataclass(frozen=True)
+class OlindaDataset:
+    """Um conjunto de entidades OData do Olinda que vira um dataset do lake.
+
+    ``key`` é a coluna de data pela qual se pagina (intervalo de chave, nunca
+    ``$skip``) e da qual vem a partição ``ano``; ``None`` marca uma dimensão
+    (sem data, baixada inteira numa só consulta, sem partição). ``order`` são as
+    colunas que, depois de ``key``, tornam a ordem total (a chave natural da linha).
+    ``window_days`` é a janela de rebaixa do ano corrente; ``None`` rebaixa o ano
+    inteiro a cada execução (conjuntos pequenos). ``monthly_key`` diz que ``key`` é
+    ``AAAA-MM`` (e não ``AAAA-MM-DD``).
+    """
+
+    dataset: str
+    group: str
+    service_url: str
+    entity_set: str
+    name: str
+    key: str | None = None
+    order: tuple[str, ...] = ()
+    start_year: int | None = None
+    window_days: int | None = JANELA_REBAIXA_DIAS
+    monthly_key: bool = False
+
+    @property
+    def url(self) -> str:
+        """URL do conjunto de entidades."""
+        return f"{self.service_url}/{self.entity_set}"
+
+
+def _focus(
+    slug: str,
+    entity_set: str,
+    name: str,
+    start_year: int,
+    order: tuple[str, ...],
+    key: str = "Data",
+) -> OlindaDataset:
+    return OlindaDataset(
+        dataset=f"expectativas_{slug}",
+        group="expectativas",
+        service_url=EXPECTATIVAS_URL,
+        entity_set=entity_set,
+        name=f"Focus — {name}",
+        key=key,
+        order=order,
+        start_year=start_year,
+    )
+
+
+# Os nomes de tipo do ``$metadata`` estão trocados entre conjuntos: os campos de cada
+# um vêm das linhas, não do tipo. Anos de início sondados em 2026-12 (primeira
+# ``Data`` de cada conjunto). ``baseCalculo`` (0 ou 1) quase duplica as linhas e
+# faz parte da chave.
+EXPECTATIVAS_DATASETS: tuple[OlindaDataset, ...] = (
+    _focus(
+        "mensais",
+        "ExpectativaMercadoMensais",
+        "expectativas mensais",
+        2000,
+        ("Indicador", "DataReferencia", "baseCalculo"),
+    ),
+    _focus(
+        "anuais",
+        "ExpectativasMercadoAnuais",
+        "expectativas anuais",
+        1999,
+        ("Indicador", "IndicadorDetalhe", "DataReferencia", "baseCalculo"),
+    ),
+    _focus(
+        "top5_mensais",
+        "ExpectativasMercadoTop5Mensais",
+        "Top 5 mensais",
+        2001,
+        ("Indicador", "DataReferencia", "tipoCalculo"),
+    ),
+    _focus(
+        "top5_anuais",
+        "ExpectativasMercadoTop5Anuais",
+        "Top 5 anuais",
+        2001,
+        ("Indicador", "DataReferencia", "tipoCalculo"),
+    ),
+    _focus(
+        "trimestrais",
+        "ExpectativasMercadoTrimestrais",
+        "expectativas trimestrais",
+        2001,
+        ("Indicador", "DataReferencia", "baseCalculo"),
+    ),
+    _focus(
+        "top5_selic",
+        "ExpectativasMercadoTop5Selic",
+        "Top 5 Selic",
+        2004,
+        ("indicador", "reuniao", "tipoCalculo"),
+    ),
+    _focus(
+        "inflacao_12_meses",
+        "ExpectativasMercadoInflacao12Meses",
+        "inflação nos próximos 12 meses",
+        2001,
+        ("Indicador", "Suavizada", "baseCalculo"),
+    ),
+    _focus(
+        "selic",
+        "ExpectativasMercadoSelic",
+        "Selic por reunião do Copom",
+        2004,
+        ("Indicador", "Reuniao", "baseCalculo"),
+    ),
+    _focus(
+        "top5_trimestrais",
+        "ExpectativaMercadoTop5Trimestral",
+        "Top 5 trimestrais",
+        2021,
+        ("Indicador", "DataReferencia", "tipoCalculo"),
+    ),
+    _focus(
+        "top5_inflacao_12_meses",
+        "ExpectativasMercadoTop5Inflacao12Meses",
+        "Top 5 inflação nos próximos 12 meses",
+        2001,
+        ("Indicador", "Suavizada", "tipoCalculo"),
+    ),
+    _focus(
+        "inflacao_24_meses",
+        "ExpectativasMercadoInflacao24Meses",
+        "inflação nos próximos 24 meses",
+        2021,
+        ("Indicador", "Suavizada", "baseCalculo"),
+    ),
+    _focus(
+        "top5_inflacao_24_meses",
+        "ExpectativasMercadoTop5Inflacao24Meses",
+        "Top 5 inflação nos próximos 24 meses",
+        2021,
+        ("Indicador", "Suavizada", "tipoCalculo"),
+    ),
+    OlindaDataset(
+        dataset="expectativas_datas_referencia",
+        group="expectativas",
+        service_url=EXPECTATIVAS_URL,
+        entity_set="DatasReferencia",
+        name="Focus — datas de referência dos períodos",
+    ),
+)
+
+# ``ConsultaUnificada`` traz ``codigoSegmento`` e ``codigoModalidade``, que
+# ``TaxasJurosDiariaPorInicioPeriodo`` devolve nulos.
+JUROS_DATASETS: tuple[OlindaDataset, ...] = (
+    OlindaDataset(
+        dataset="juros_mensal",
+        group="juros",
+        service_url=TAXA_JUROS_URL,
+        entity_set="TaxasJurosMensalPorMes",
+        name="Taxas de juros — ranking mensal por instituição",
+        key="anoMes",
+        order=("Modalidade", "Posicao", "cnpj8"),
+        start_year=2012,
+        window_days=None,
+        monthly_key=True,
+    ),
+    OlindaDataset(
+        dataset="juros_diaria",
+        group="juros",
+        service_url=TAXA_JUROS_URL,
+        entity_set="ConsultaUnificada",
+        name="Taxas de juros — ranking diário por instituição",
+        key="InicioPeriodo",
+        order=("FimPeriodo", "codigoSegmento", "codigoModalidade", "Posicao", "cnpj8"),
+        start_year=2012,
+    ),
+    OlindaDataset(
+        dataset="juros_parametros_consulta",
+        group="juros",
+        service_url=TAXA_JUROS_URL,
+        entity_set="ParametrosConsulta",
+        name="Taxas de juros — segmentos e modalidades",
+    ),
+    OlindaDataset(
+        dataset="juros_consulta_datas",
+        group="juros",
+        service_url=TAXA_JUROS_URL,
+        entity_set="ConsultaDatas",
+        name="Taxas de juros — períodos de consulta",
+    ),
+)
+
+OLINDA_ODATA_DATASETS: dict[str, OlindaDataset] = {
+    d.dataset: d for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS)
+}
 
 
 def moeda_for_date(year: int, month: int) -> str:
