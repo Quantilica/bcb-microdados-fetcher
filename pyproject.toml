@@ -1,7 +1,7 @@
 [project]
 name = "bcb-microdados-fetcher"
 version = "0.7.2"
-description = "Coletor e conversor Lake Hive de microdados do Banco Central (SCR, ESTBAN, COSIF)"
+description = "Coletor e conversor Lake Hive de dados abertos do Banco Central (SCR, ESTBAN, COSIF, Pix, expectativas do Focus e taxas de juros)"
 readme = "README.md"
 authors = [
     { name = "Komesu, D.K.", email = "daniel@dkko.me" },

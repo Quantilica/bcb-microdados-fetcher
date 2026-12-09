@@ -1,0 +1,91 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "expectativas_trimestrais",
+  "gerado_em": "2026-12-09T08:31:16+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "indicador",
+      "tipos": [
+        "large_string"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "data",
+      "tipos": [
+        "date32[day]"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "data_referencia",
+      "tipos": [
+        "large_string"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "media",
+      "tipos": [
+        "double"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "mediana",
+      "tipos": [
+        "double"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "desvio_padrao",
+      "tipos": [
+        "double"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "minimo",
+      "tipos": [
+        "double"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "maximo",
+      "tipos": [
+        "double"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "numero_respondentes",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "base_calculo",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2001",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 2
+}

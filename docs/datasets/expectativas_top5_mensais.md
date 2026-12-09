@@ -1,0 +1,131 @@
+---
+dataset:
+  id: expectativas_top5_mensais
+  fonte: bcb-microdados
+  titulo: "Focus Top 5: expectativas mensais"
+  resumo: Estatísticas diárias das expectativas do grupo Top 5 de instituições para indicadores com referência mensal, por horizonte (curto, médio e longo prazo).
+  orgao: Banco Central do Brasil (BCB)
+  pagina_oficial: https://dadosabertos.bcb.gov.br/dataset/expectativas-mercado
+  licenca: "Open Data Commons Open Database License (ODbL), conforme o conjunto expectativas-mercado no portal de dados abertos do BCB: http://www.opendefinition.org/licenses/odc-odbl"
+  periodicidade: diária, nos dias úteis; o relatório Focus sai às segundas-feiras
+  cobertura: {inicio: 2001-11, fim: em-curso}
+  unidade: uma estatística do Top 5 de um indicador, para um mês de referência, calculada em uma data, de um tipo de cálculo
+  granularidade: {espacial: Brasil, temporal: dia útil de cálculo}
+  formato_bruto: JSON da API OData Olinda (Expectativas v1, conjunto de entidades ExpectativasMercadoTop5Mensais), um arquivo por ano da data de cálculo
+  lake: {estado: convertido, particoes: [ano], chave: [ano, data, indicador, data_referencia, tipo_calculo], colunas: 9}
+  unidades_de_medida:
+    media: varia com o indicador (ver Cuidados de uso)
+    mediana: varia com o indicador (ver Cuidados de uso)
+    desvio_padrao: varia com o indicador (ver Cuidados de uso)
+    minimo: varia com o indicador (ver Cuidados de uso)
+    maximo: varia com o indicador (ver Cuidados de uso)
+  dados_pessoais: nenhum
+  eras: []
+  revisado_em: 2026-12-09
+  versao_fetcher: 0.7.2
+---
+
+# Focus Top 5: expectativas mensais
+
+## Resumo
+
+Estatísticas diárias das expectativas do grupo Top 5 de instituições para indicadores com referência mensal, por horizonte (curto, médio e longo prazo). É um dos 13 conjuntos de entidades do serviço `Expectativas` do Olinda; o conjunto completo do Focus está nos datasets `expectativas_*` da fonte (ver o [README da fonte](../README.md)).
+
+## Ficha técnica
+
+<!-- gerado:ficha -->
+
+| Campo | Valor |
+|---|---|
+| Dataset | `bcb-microdados/expectativas_top5_mensais` |
+| Órgão | Banco Central do Brasil (BCB) |
+| Página oficial | https://dadosabertos.bcb.gov.br/dataset/expectativas-mercado |
+| Licença | Open Data Commons Open Database License (ODbL), conforme o conjunto expectativas-mercado no portal de dados abertos do BCB: http://www.opendefinition.org/licenses/odc-odbl |
+| Periodicidade | diária, nos dias úteis; o relatório Focus sai às segundas-feiras |
+| Cobertura | 2001-11 a em-curso |
+| Unidade (uma linha) | uma estatística do Top 5 de um indicador, para um mês de referência, calculada em uma data, de um tipo de cálculo |
+| Granularidade | espacial: Brasil; temporal: dia útil de cálculo |
+| Formato bruto | JSON da API OData Olinda (Expectativas v1, conjunto de entidades ExpectativasMercadoTop5Mensais), um arquivo por ano da data de cálculo |
+| Estado no lake | convertido |
+| Partições | `ano` |
+| Chave | `ano`, `data`, `indicador`, `data_referencia`, `tipo_calculo` |
+| Colunas | 9 |
+| Unidades de medida | `media`: varia com o indicador (ver Cuidados de uso); `mediana`: varia com o indicador (ver Cuidados de uso); `desvio_padrao`: varia com o indicador (ver Cuidados de uso); `minimo`: varia com o indicador (ver Cuidados de uso); `maximo`: varia com o indicador (ver Cuidados de uso) |
+| Dados pessoais | nenhum |
+| Eras | nenhuma |
+| Revisado em | 2026-12-09 |
+| Versão do fetcher | 0.7.2 |
+
+## Origem e coleta
+
+- O fetcher consulta o conjunto de entidades `ExpectativasMercadoTop5Mensais` do serviço Olinda `Expectativas` v1 (`https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoTop5Mensais`), um ano da `Data` por arquivo, em páginas de 20 mil linhas e por intervalo de chave: `$filter=Data ge '<início da janela>' and Data le '<AAAA>-12-31'` ordenado por `Data` e pela chave natural (`indicador, data_referencia, tipo_calculo`), nunca por `$skip` (a API fica muito lenta em deslocamentos altos: uma página final levou mais de 8 minutos). A latência de cada requisição varia de décimos de segundo a alguns segundos (de 5 a 10 s até em `$top=1` na sondagem de 2026-10); o fetcher espaça as requisições em 1 s e pausa o host inteiro depois de um 429.
+- A API não responde a `HEAD` (403) nem a `/$count` e não manda `ETag` nem `Last-Modified`; por isso o frescor sai do arquivo local: anos fechados há mais de 14 dias e verificados depois disso ficam congelados, e o ano corrente é verificado uma vez por dia.
+- O sync é incremental: a cada execução baixa só a janela dos 14 dias antes da última data guardada (nos anos novos, o ano inteiro) e troca no arquivo as linhas dessa janela. O arquivo só é reescrito se o conteúdo mudou; sem mudança, o hash do bruto fica igual e o lake não reconverte.
+- No bruto, cada ano é `expectativas_top5_mensais_<AAAA>.json` (`{"value": [...]}`, uma linha por linha, ordenado por data e chave), com o sidecar `.manifest.json` do ano. O nome é estável, sem carimbo `@data`: a versão anterior do ano é substituída. O conjunto de entidades `ExpectativasMercadoInstituicoes` existe só como tipo no `$metadata` (devolve 400 como conjunto): não há microdado por instituição.
+
+## Conteúdo
+
+- Uma estatística do Top 5 de um indicador, para um mês de referência, calculada em uma data, de um tipo de cálculo. Cerca de 1,18 milhão de linhas em 2026-10 (1.184.353), desde 2001-11.
+- Em 2026, até 2026-12-04, o ano tem 36.614 linhas em 231 datas de cálculo (conferido em 2026-12-09).
+- Indicadores: `Câmbio`, `IGP-DI`, `IGP-M`, `IPCA`, `IPCA Administrados`, `Taxa de desocupação`.
+- `data_referencia`: `MM/AAAA`, por exemplo `01/2027`.
+
+## Variáveis
+
+As descrições vêm da especificação Swagger do serviço Olinda `Expectativas` v1.
+
+| Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
+|---|---|---|---|---|---|
+| `indicador` | `Indicador` | texto | Indicador macroeconômico projetado | `Câmbio`, `IGP-DI`, `IGP-M`, `IPCA`, `IPCA Administrados`, `Taxa de desocupação` | todo |
+| `data` | `Data` | data | Data do cálculo da estatística (dia útil) | AAAA-MM-DD | todo |
+| `data_referencia` | `DataReferencia` | texto | O mês para o qual a estatística é esperada (período projetado) | `MM/AAAA`, por exemplo `01/2027` | todo |
+| `tipo_calculo` | `tipoCalculo` | texto | Tipo de cálculo do ranking Top 5, por horizonte da projeção | `C` (curto prazo), `M` (médio prazo), `L` (longo prazo) | todo |
+| `media` | `Media` | decimal | Média das expectativas das instituições credenciadas | varia com o indicador | todo |
+| `mediana` | `Mediana` | decimal | Mediana das expectativas | varia com o indicador | todo |
+| `desvio_padrao` | `DesvioPadrao` | decimal | Desvio padrão das expectativas | varia com o indicador | todo |
+| `minimo` | `Minimo` | decimal | Menor expectativa informada | varia com o indicador | todo |
+| `maximo` | `Maximo` | decimal | Maior expectativa informada | varia com o indicador | todo |
+| `ano` | `Data` (ano) | inteiro | Ano da data de cálculo | — | todo |
+
+## No lake
+
+- Dataset `bcb-microdados/expectativas_top5_mensais`, particionado por `ano` (o ano de `Data`); um Parquet por ano do bruto.
+- Nenhuma coluna da fonte é descartada nem alterada. Os nomes viram `snake_case` (`baseCalculo` vira `base_calculo`, `numeroRespondentes`, `numero_respondentes`).
+- `data` vira data; `media`, `mediana`, `desvio_padrao`, `minimo` e `maximo` viram ponto flutuante de 64 bits; `numero_respondentes` e `base_calculo`, inteiro de 64 bits; o resto, texto (`data_referencia` fica texto, `11/2028` não é data).
+- O ano da partição vem do nome do arquivo e tem de ser o de todas as linhas; um arquivo com linha de outro ano é erro do arquivo, não é gravado.
+- Fidelidade: o lake tem as mesmas linhas e colunas do bruto (conferido em 2026-12-09 com os anos de 2001 e 2026).
+
+## Cuidados de uso
+
+- **A unidade depende do indicador.** `media`, `mediana`, `desvio_padrao`, `minimo` e `maximo` estão em unidades que mudam com o indicador (por exemplo, % para inflação, PIB, desocupação e Selic; R$/US$ para o câmbio; US$ bilhões para balança comercial, conta corrente e investimento direto; % do PIB para dívidas e resultados fiscais, segundo o relatório Focus: a API não traz a unidade). Compare só valores do mesmo `indicador` (e, nos anuais, do mesmo `indicador_detalhe`).
+- **O Top 5 não é o conjunto inteiro de respondentes.** A própria fonte fala em "rankings Top 5" e em "datas de referência dos rankings" (ver `expectativas_datas_referencia`): as estatísticas são as de um grupo de cinco instituições escolhido por ranking, por horizonte (`tipo_calculo`: curto, médio e longo prazo), segundo a metodologia do BCB, que a API não repete. Não as compare com as do conjunto completo sem filtrar a mesma data e o mesmo período; o dado não diz quem são as instituições (a fonte não publica o microdado por instituição).
+- **Há estatísticas vazias.** Em partes do histórico antigo o desvio padrão, o mínimo e o máximo vêm nulos (por exemplo, todas as linhas do Top 5 mensal de 2001-11 a 2001-12 não têm `desvio_padrao` nas amostras conferidas); a fonte não informa a causa.
+- **Duas datas por linha.** `data` é o dia do cálculo; `data_referencia` (ou `reuniao`) é o período projetado, que pode estar anos à frente do dia. Para a série de um mesmo período de referência ao longo do tempo, filtre `data_referencia`; para a curva de um dia, filtre `data`.
+- **Revisões retroativas.** O fetcher rebaixa a cada execução os 14 dias que antecedem a última data guardada e troca essas linhas no bruto, para pegar revisões; a fonte não informa quando revisa (não há `ETag` nem `Last-Modified`), e as revisões antigas fora da janela só entram com uma carga completa (`sync --force`).
+
+## Exemplos
+
+Mediana do IPCA esperado pelo Top 5 de curto prazo, por mês de referência, no último dia:
+
+```python
+import polars as pl
+
+df = pl.scan_parquet("lake/bcb-microdados/expectativas_top5_mensais/**/*.parquet", hive_partitioning=True)
+ultimo = df.select(pl.col("data").max()).collect().item()
+curva = (
+    df.filter(
+        (pl.col("data") == ultimo)
+        & (pl.col("indicador") == "IPCA")
+        & (pl.col("tipo_calculo") == "C")
+    )
+    .select("data_referencia", "mediana")
+    .collect()
+)
+```
+
+## Referências
+
+- Conjunto "Expectativas de Mercado" no portal de dados abertos do BCB: https://dadosabertos.bcb.gov.br/dataset/expectativas-mercado
+- Especificação do serviço Olinda `Expectativas` v1 (Swagger): https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/swagger-ui3#/
+- Relatório Focus (BCB): https://www.bcb.gov.br/publicacoes/focus
+- Consulta das séries estatísticas do Focus (BCB): https://www3.bcb.gov.br/expectativas2/#/consultaSeriesEstatisticas

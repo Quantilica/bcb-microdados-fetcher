@@ -3,7 +3,7 @@
 [![CI](https://github.com/Quantilica/bcb-microdados-fetcher/actions/workflows/test.yml/badge.svg)](https://github.com/Quantilica/bcb-microdados-fetcher/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Coletor e conversor Lake Hive para dados abertos de **Banco Central do Brasil — Microdados (SCR, ESTBAN, COSIF, Pix)** (`bcb-microdados`), parte do ecossistema [Quantilica](https://quantilica.com).
+Coletor e conversor Lake Hive para dados abertos de **Banco Central do Brasil — Microdados (SCR, ESTBAN, COSIF, Pix, expectativas do Focus e taxas de juros)** (`bcb-microdados`), parte do ecossistema [Quantilica](https://quantilica.com).
 
 ## Instalação
 
@@ -42,6 +42,9 @@ quantilica bcb-microdados check
 
 # Sincronizar arquivos para o diretório local bruto
 quantilica bcb-microdados sync -o /data/bcb-microdados
+
+# Só o Focus e as taxas de juros (sync incremental: rebaixa os últimos 14 dias)
+quantilica bcb-microdados sync expectativas juros -o /data/bcb-microdados
 
 # Converter acervo bruto para o Universal Hive Parquet Lake
 quantilica bcb-microdados convert -i /data/bcb-microdados --lake /data/lake

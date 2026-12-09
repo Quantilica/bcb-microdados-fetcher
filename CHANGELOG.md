@@ -7,6 +7,20 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Grupos `expectativas` (Focus) e `juros` (taxas de juros por instituição).** `quantilica bcb-microdados sync expectativas juros` coleta, do Olinda, os 13 conjuntos de entidades do serviço `Expectativas` v1 (as estatísticas do Focus: mensais, anuais, trimestrais, Selic, inflação em 12 e em 24 meses, os mesmos do Top 5 e as datas de referência dos rankings) e os 4 do serviço `taxaJuros` v2 (ranking mensal, consulta unificada diária e as duas dimensões, de modalidades e de janelas). Apelidos de grupo: `focus`, `taxas_juros`.
+- **Sync incremental por intervalo de chave.** A API do Olinda não manda `ETag` nem `Last-Modified`, recusa `HEAD` e `/$count` e fica muito lenta em `$skip` alto. O fetcher pagina por `$filter` na coluna de data (`quantilica.core.odata`, páginas de 20 mil linhas), guarda um arquivo JSON por conjunto e ano (`expectativas_selic_2026.json`; as dimensões, um arquivo só) e, a cada execução, rebaixa só os 14 dias antes da última data guardada (o ano inteiro nos anos novos e nos conjuntos pequenos), trocando no arquivo as linhas da janela. Anos fechados há mais de 14 dias e verificados depois disso ficam congelados (nenhuma requisição); o ano corrente é verificado uma vez por dia; `--force` rebaixa o ano inteiro. O arquivo só é reescrito quando o conteúdo muda (serialização determinística, mesmo sha256), então o lake não reconverte o que não mudou. Resposta vazia ou muito menor do que o que já havia na janela é erro e não apaga nada; uma interrupção no meio da paginação não deixa arquivo pela metade.
+- **Política do host do Olinda.** O cliente padrão do fetcher espaça as requisições em 1 s, limita a 2 as simultâneas e, num 429 (inclusive com corpo HTML), pausa o host inteiro (30 s, dobrando até 300 s, ou o `Retry-After` do servidor). Vale também para o Pix e o SCR por sub-região, que usam o mesmo host.
+- **Lake: 17 datasets novos** em `bcb-microdados`: `expectativas_{mensais,anuais,trimestrais,selic,inflacao_12_meses,inflacao_24_meses,top5_mensais,top5_anuais,top5_trimestrais,top5_selic,top5_inflacao_12_meses,top5_inflacao_24_meses,datas_referencia}`, `juros_mensal`, `juros_diaria`, `juros_parametros_consulta` e `juros_consulta_datas`. Os conjuntos com data são particionados por `ano` (o ano da data, um Parquet por ano); as dimensões não têm partição. Nenhuma coluna da fonte é descartada: os nomes viram `snake_case` (`baseCalculo`, `base_calculo`), as datas viram data, as estatísticas e taxas, ponto flutuante, e códigos e CNPJ ficam texto.
+- **`inventory()` no conversor do lake.** Lista, por arquivo bruto, o dataset que ele alimenta ou o motivo de não alimentar nenhum (`superado` para as versões anteriores, `nao_tabular`), para a auditoria de cobertura do lake.
+- Descoberta: com a rede ligada, o catálogo confere o documento de cada serviço OData do Olinda; conjunto declarado que o serviço deixou de publicar é falha do grupo, e conjunto novo é só aviso (`DiscoveryReport.odata_novos`).
+- Documentação dos dados das 17 páginas novas e da página da fonte; fixtures gravadas da API (12/2026) e um servidor falso que recusa o que o Olinda recusa (`+` no lugar de `%20`, espaço depois da vírgula em `$orderby`, `HEAD`, 429 em HTML).
+
+### Alterado
+
+- A lista de grupos de `list_datasets()` passa a incluir `expectativas` e `juros`; o teste que a conferia foi atualizado. Nenhum comportamento de SCR, ESTBAN, COSIF ou Pix mudou, além do ritmo de requisições ao host do Olinda.
+
 ## [0.7.2] - 2026-12-05
 
 ### Corrigido
