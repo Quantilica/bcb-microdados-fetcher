@@ -336,6 +336,7 @@ def sync_olinda_entry(
     page_size: int = OLINDA_PAGE_SIZE,
     source_id: str = "bcb-microdados",
     producer: str = "bcb-microdados",
+    progress: Callable[[int, int], None] | None = None,
 ) -> SyncOutcome:
     """Coleta uma entrada (um ano de um conjunto, ou uma dimensão) e grava ``path``.
 
@@ -350,6 +351,9 @@ def sync_olinda_entry(
         page_size: ``$top`` de cada página.
         source_id: Fonte do manifesto.
         producer: Produtor do manifesto.
+        progress: Callback ``(baixado, total)`` do host: ``(0, 0)`` ao abrir a
+            consulta e ``(n, n)`` com o tamanho do arquivo gravado, para o resumo do
+            ``sync`` contar a entrada como transferida e somar os bytes.
 
     Raises:
         FetchError: A fonte devolveu vazio ou muito menos linhas do que já havia
@@ -364,6 +368,8 @@ def sync_olinda_entry(
         if motivo == "verified-today":
             return SyncOutcome("verified-today", path)
 
+    if progress is not None:
+        progress(0, 0)
     existing = read_rows(path)
     recorder = _Recorder(fetch)
     if spec.key is None:
@@ -391,6 +397,8 @@ def sync_olinda_entry(
     )
     if not unchanged:
         _write_atomic(path, data)
+        if progress is not None:
+            progress(len(data), len(data))
     _write_manifest(
         path,
         spec,

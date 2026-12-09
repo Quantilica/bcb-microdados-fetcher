@@ -23,6 +23,10 @@ from urllib.parse import unquote
 import httpx2
 
 HTML_429 = b"<html><body><h1>429 Too Many Requests</h1></body></html>"
+HTML_BLOQUEIO = (
+    b"<html><head><title>Request Rejected</title></head><body>The requested URL was "
+    b"rejected. Please consult with your administrator.</body></html>"
+)
 _COND = re.compile(r"(\w+) (ge|gt|le|lt|eq) '([^']*)'")
 _OPS: dict[str, Callable[[Any, Any], bool]] = {
     "ge": lambda a, b: a >= b,
@@ -65,6 +69,8 @@ class FakeOlinda:
         #: a partir deste número de pedido de dados (1 é o primeiro), erro 500.
         self.cair_no_pedido: int | None = None
         self.cabecalhos_429: dict[str, str] = {}
+        #: os próximos pedidos de dados recebem a página de bloqueio do WAF com 200.
+        self.bloquear_200 = 0
         self._pedidos_de_dados = 0
 
     # transporte --------------------------------------------------------------------
@@ -107,6 +113,13 @@ class FakeOlinda:
                 429,
                 content=HTML_429,
                 headers={"Content-Type": "text/html", **self.cabecalhos_429},
+            )
+        if self.bloquear_200 > 0:
+            self.bloquear_200 -= 1
+            return httpx2.Response(
+                200,
+                content=HTML_BLOQUEIO,
+                headers={"Content-Type": "text/html; charset=utf-8"},
             )
         if self.cair_no_pedido and self._pedidos_de_dados >= self.cair_no_pedido:
             return _erro(500, "Internal Server Error")

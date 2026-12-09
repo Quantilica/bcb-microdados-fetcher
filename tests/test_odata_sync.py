@@ -479,3 +479,52 @@ def test_entrada_com_data_exige_o_ano(tmp_path: Path) -> None:
             None,
             _caminho(tmp_path, "expectativas_selic"),
         )
+
+
+# --- página de bloqueio com 200 ---------------------------------------------------
+
+
+def test_pagina_de_bloqueio_com_200_nao_vira_dado(
+    tmp_path: Path, selic: list[dict[str, Any]]
+) -> None:
+    """Um 'Request Rejected' em HTML (200) não vira arquivo nem página vazia."""
+    fake = FakeOlinda({"ExpectativasMercadoSelic": selic})
+    fake.bloquear_200 = 99
+    caminho = _caminho(tmp_path, "expectativas_selic", 2026)
+    with pytest.raises(FetchError, match="Invalid JSON"):
+        _sync(fake, SELIC, 2026, caminho)
+    assert not caminho.exists() and not list(caminho.parent.glob("*"))
+
+
+def test_bloqueio_preserva_o_arquivo_anterior(
+    tmp_path: Path, selic: list[dict[str, Any]]
+) -> None:
+    caminho = _caminho(tmp_path, "expectativas_selic", 2026)
+    ate_30 = [r for r in selic if r["Data"] <= "2026-11-30"]
+    _sync(FakeOlinda({"ExpectativasMercadoSelic": ate_30}), SELIC, 2026, caminho)
+    anterior = caminho.read_bytes()
+    fake = FakeOlinda({"ExpectativasMercadoSelic": selic})
+    fake.bloquear_200 = 99
+    with pytest.raises(FetchError, match="Invalid JSON"):
+        _sync(fake, SELIC, 2026, caminho, hoje=HOJE + dt.timedelta(days=1))
+    assert caminho.read_bytes() == anterior
+
+
+def test_resposta_json_sem_value_e_erro_e_nao_pagina_vazia(
+    tmp_path: Path, selic: list[dict[str, Any]]
+) -> None:
+    from quantilica.core.odata import ODataPaginationError
+
+    class SemValue(FakeOlinda):
+        def _responder(self, request):  # type: ignore[no-untyped-def]
+            import httpx2
+
+            return httpx2.Response(200, json={"codigo": 500, "mensagem": "falha"})
+
+    with pytest.raises(ODataPaginationError, match="sem lista"):
+        _sync(
+            SemValue({"ExpectativasMercadoSelic": selic}),
+            SELIC,
+            2026,
+            _caminho(tmp_path, "expectativas_selic", 2026),
+        )

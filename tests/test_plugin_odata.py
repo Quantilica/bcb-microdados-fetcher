@@ -165,8 +165,11 @@ def test_cli_sync_do_grupo_juros_grava_um_arquivo_por_conjunto_e_ano(
     assert not any(u for u in servidor.urls if "+" in u.split("?")[-1])
     dados = json.loads(resumo.read_text())
     assert dados["exit_code"] == 0 and dados["errors"] == []
-    # os 28 anos sem linhas (2012-2025 dos dois conjuntos) foram pulados, não baixados
-    assert dados["skipped"] >= 28
+    # os quatro arquivos gravados contam como baixados e somam bytes; os 28 anos
+    # sem linhas (2012-2025 dos dois conjuntos) saem como pulados com o motivo
+    assert dados["downloaded"] == 4 and dados["bytes_downloaded"] > 0
+    motivos = {item["reason"] for item in dados["skipped_items"]}
+    assert motivos == {"sem-linhas"} and len(dados["skipped_items"]) == 28
 
 
 def test_cli_segunda_execucao_nao_consulta_nada(

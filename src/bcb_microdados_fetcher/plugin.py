@@ -189,6 +189,7 @@ class BcbMicrodadosApp(FetcherApp):
             force=force,
             source_id=self.source_id,
             producer=self.name,
+            progress=progress,
         )
         motivo = MOTIVOS_ODATA.get(outcome.status)
         if motivo is not None:
