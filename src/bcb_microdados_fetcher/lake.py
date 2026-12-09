@@ -34,6 +34,7 @@ try:
     from quantilica.core.lake import (
         LAYOUT_VERSION,
         DatasetDescriptor,
+        Planned,
         composite_file_key,
         file_key,
         partition_dir,
@@ -47,9 +48,21 @@ except ImportError as exc:
         "--index https://index.quantilica.com/simple/"
     ) from exc
 
-from .constants import COSIF_SEGMENTOS, moeda_for_date
+from .constants import (
+    COSIF_SEGMENTOS,
+    EXPECTATIVAS_DATASETS,
+    JUROS_DATASETS,
+    OLINDA_ODATA_DATASETS,
+    OlindaDataset,
+    moeda_for_date,
+)
+from .odata_sync import read_rows
 
 SOURCE_ID = "bcb-microdados"
+#: datasets dos conjuntos OData do Olinda (Focus e taxas de juros), um por conjunto.
+ODATA_DATASETS = tuple(d.dataset for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS))
+#: pastas do bruto desses conjuntos (o grupo do ``sync``).
+ODATA_DIRS = ("expectativas", "juros")
 DATASETS = [
     "scr",
     "estban_municipio",
@@ -57,6 +70,7 @@ DATASETS = [
     "cosif",
     "pix_municipio_transacoes",
     "scr_sub_regiao",
+    *ODATA_DATASETS,
 ]
 #: datasets Olinda (JSON mensal); identificados pelo diretório do grupo, exato,
 #: porque ``scr_sub_regiao`` contém "scr" e não pode cair no conversor do SCR.data.
@@ -499,6 +513,122 @@ def _read_olinda(path: Path, dataset: str) -> tuple[pl.DataFrame, dict[str, int]
     return df, {"ano": ano, "mes": mes}
 
 
+_ODATA_DATAS = frozenset(
+    {"data", "inicio_periodo", "fim_periodo", "data_referencia1", "data_referencia2"}
+)
+_ODATA_DECIMAIS = frozenset(
+    {
+        "media",
+        "mediana",
+        "desvio_padrao",
+        "minimo",
+        "maximo",
+        "coeficiente_variacao",
+        "taxa_juros_ao_mes",
+        "taxa_juros_ao_ano",
+    }
+)
+_ODATA_INTEIROS = frozenset({"numero_respondentes", "base_calculo", "posicao"})
+_ODATA_ARQUIVO = re.compile(r"(?P<dataset>.+?)_(?P<ano>\d{4})")
+
+
+def _snake(nome: str) -> str:
+    """``baseCalculo`` vira ``base_calculo`` (e ``anoMes``, ``ano_mes``)."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", nome).lower()
+
+
+def _odata_do_arquivo(raw_file: Path) -> tuple[OlindaDataset, int | None] | None:
+    """O conjunto e o ano de um bruto do Focus ou das taxas de juros, pelo nome.
+
+    O nome é ``<dataset>_<AAAA>.json`` (conjunto com data) ou ``<dataset>.json``
+    (dimensão); ``None`` para o que não é nenhum dos dois.
+    """
+    stem = raw_file.name.removesuffix(".json")
+    if raw_file.name == stem:
+        return None
+    spec = OLINDA_ODATA_DATASETS.get(stem)
+    if spec is not None and spec.key is None:
+        return spec, None
+    m = _ODATA_ARQUIVO.fullmatch(stem)
+    spec = OLINDA_ODATA_DATASETS.get(m["dataset"]) if m else None
+    if m and spec is not None and spec.key is not None:
+        return spec, int(m["ano"])
+    return None
+
+
+def _ano_da_chave(valor: Any) -> int:
+    """Ano de uma chave ``AAAA-MM-DD`` ou ``AAAA-MM`` (texto) ou de uma data."""
+    return int(valor[:4]) if isinstance(valor, str) else int(valor.year)
+
+
+def _read_odata(
+    path: Path, spec: OlindaDataset, ano: int | None
+) -> tuple[pl.DataFrame, dict[str, int]]:
+    """Lê o JSON de um conjunto OData e tipa as colunas, sem tirar nenhuma.
+
+    Os nomes viram ``snake_case`` (``baseCalculo`` em ``base_calculo``); datas
+    ``AAAA-MM-DD`` viram ``Date``; estatísticas e taxas, ``Float64``; contagens e
+    posições, ``Int64``; o resto (inclusive ``data_referencia`` e ``cnpj8``) fica
+    texto. A partição ``ano`` vem do nome do arquivo e precisa ser a de todas as
+    linhas.
+
+    Raises:
+        ValueError: sem linhas, ou com linha fora do ano do arquivo.
+    """
+    rows = read_rows(path)
+    if not rows:
+        raise ValueError("JSON do Olinda sem linhas em 'value'")
+    df = pl.DataFrame(rows, infer_schema_length=None)
+    df = df.rename({c: _snake(c) for c in df.columns})
+    exprs = []
+    for c in df.columns:
+        if c in _ODATA_DATAS:
+            exprs.append(pl.col(c).cast(pl.String).str.to_date("%Y-%m-%d").alias(c))
+        elif c in _ODATA_DECIMAIS:
+            exprs.append(pl.col(c).cast(pl.Float64))
+        elif c in _ODATA_INTEIROS:
+            exprs.append(pl.col(c).cast(pl.Int64))
+        else:
+            exprs.append(pl.col(c).cast(pl.String))
+    df = df.with_columns(exprs)
+    if ano is None:
+        return df, {}
+    assert spec.key is not None
+    chave = _snake(spec.key)
+    anos = (
+        df[chave].dt.year() if df[chave].dtype == pl.Date else df[chave].str.slice(0, 4)
+    ).unique()
+    if anos.len() != 1 or int(anos[0]) != ano:
+        raise ValueError(
+            f"{path.name}: linhas de {sorted(anos.cast(pl.String).to_list())} "
+            f"em arquivo de {ano}"
+        )
+    return df, {"ano": ano}
+
+
+def _dataset_do_bruto(raw_file: Path) -> str | None:
+    """O dataset que o ``convert`` daria a ``raw_file`` (``None`` se a nenhum)."""
+    fname = raw_file.name.lower()
+    parent = raw_file.parent.name.lower()
+    if parent in ODATA_DIRS:
+        achado = _odata_do_arquivo(raw_file)
+        return achado[0].dataset if achado else None
+    if parent in OLINDA_DATASETS:
+        return parent
+    if "scr" in fname or "scr" in parent or "scrdata" in fname:
+        return "scr"
+    if "estban" in fname or "estban" in parent:
+        agencia = "agencia" in fname or "_ag" in fname
+        return "estban_agencia" if agencia else "estban_municipio"
+    if (
+        "cosif" in fname
+        or "cosif" in parent
+        or any(m["sufixo"].lower() in fname for m in COSIF_SEGMENTOS.values())
+    ):
+        return "cosif"
+    return None
+
+
 class BcbMicrodadosLakeConverter:
     """Universal Hive Lake converter for BCB SCR, ESTBAN, and COSIF datasets."""
 
@@ -538,6 +668,20 @@ class BcbMicrodadosLakeConverter:
                         alias=olinda_ds,
                         partition_keys=["ano", "mes"],
                         partition_types=partition_types_for(["ano", "mes"]),
+                    ),
+                    force=force,
+                )
+        for odata_ds in ODATA_DATASETS:
+            if odata_ds in target_datasets:
+                keys = [] if OLINDA_ODATA_DATASETS[odata_ds].key is None else ["ano"]
+                writers[odata_ds] = LakeWriter(
+                    lake_path / self.source_id / odata_ds,
+                    DatasetDescriptor(
+                        source_id=self.source_id,
+                        dataset_id=odata_ds,
+                        alias=odata_ds,
+                        partition_keys=keys,
+                        partition_types=partition_types_for(keys),
                     ),
                     force=force,
                 )
@@ -616,8 +760,11 @@ class BcbMicrodadosLakeConverter:
             fname = raw_file.name.lower()
             parent = raw_file.parent.name.lower()
 
+            # 0a. Focus e taxas de juros (JSON por conjunto e ano): pasta do grupo
+            if parent in ODATA_DIRS:
+                self._convert_odata(raw_file, writers, res)
             # 0. Olinda (JSON mensal): grupo exato, antes do "scr" por substring
-            if parent in OLINDA_DATASETS:
+            elif parent in OLINDA_DATASETS:
                 if raw_file.name.endswith(".manifest.json"):
                     continue
                 if parent in writers:
@@ -678,6 +825,64 @@ class BcbMicrodadosLakeConverter:
             res.skipped += 1
         else:
             res.converted += 1
+
+    def _convert_odata(
+        self, raw_file: Path, writers: dict[str, LakeWriter], res: ConvertResult
+    ) -> None:
+        """Converte o JSON de um ano de um conjunto do Focus ou das taxas de juros."""
+        achado = _odata_do_arquivo(raw_file)
+        if achado is None:
+            logger.warning("%s: nome fora do padrão do grupo; ignorado", raw_file)
+            return
+        spec, ano = achado
+        writer = writers.get(spec.dataset)
+        if writer is None:  # dataset fora desta tarefa
+            return
+        partitions = {} if ano is None else {"ano": ano}
+        try:
+            if writer.is_current(raw_file, partitions=partitions):
+                res.skipped += 1
+                return
+            df, partitions = _read_odata(raw_file, spec, ano)
+            written = writer.write_polars(df, src=raw_file, partitions=partitions)
+        except Exception as exc:
+            res.errors.append(
+                f"Erro ao converter {spec.dataset} {raw_file.name}: {exc}"
+            )
+            return
+        if written.status == "skipped":
+            res.skipped += 1
+        else:
+            res.converted += 1
+
+    def inventory(self, input_dir: Path) -> list[Planned]:
+        """Um ``Planned`` por arquivo bruto: o dataset que ele alimenta, ou por que não.
+
+        Segue a mesma divisão do ``convert``: as versões anteriores de um arquivo
+        (``@AAAAMMDD`` menor) vêm como ``superado``; o que nenhum conjunto reivindica
+        (documento, imagem, arquivo temporário) vem como ``nao_tabular``. Os sidecars
+        ``.manifest.json`` não são dados e ficam de fora.
+        """
+        input_path = Path(input_dir)
+        arquivos = sorted(
+            f
+            for f in input_path.rglob("*")
+            if f.is_file()
+            and not f.name.endswith((".manifest.json", ".tmp"))
+            and not f.name.startswith(".")
+        )
+        vigentes = set(cast("list[Path]", select_current(arquivos)))
+        planned: list[Planned] = []
+        for path in arquivos:
+            if path not in vigentes:
+                planned.append(Planned(path, skip_reason="superado"))
+                continue
+            dataset = _dataset_do_bruto(path)
+            if dataset is None:
+                planned.append(Planned(path, skip_reason="nao_tabular"))
+            else:
+                planned.append(Planned(path, dataset=dataset))
+        return planned
 
     def _convert_scr(
         self, raw_file: Path, writer: LakeWriter, res: ConvertResult

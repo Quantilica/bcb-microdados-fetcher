@@ -1,0 +1,304 @@
+"""Lake dos conjuntos OData do Olinda (Focus e juros): fidelidade, skip, inventário."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import polars as pl
+import pytest
+from quantilica.analytics.lake import check_dataset
+from quantilica.core.lake import Planned
+
+from bcb_microdados_fetcher.constants import OLINDA_ODATA_DATASETS as DATASETS
+from bcb_microdados_fetcher.lake import (
+    DATASETS as TODOS,
+)
+from bcb_microdados_fetcher.lake import (
+    ODATA_DATASETS,
+    _snake,
+    converter,
+)
+from bcb_microdados_fetcher.odata_sync import serialize_rows
+
+FIX = Path(__file__).parent / "fixtures" / "olinda"
+
+#: dataset -> fixture gravada da fonte, e o ano das linhas
+FONTES = {
+    "expectativas_selic": ("focus_selic_2026.json", 2026),
+    "expectativas_top5_selic": ("focus_top5_selic_2026.json", 2026),
+    "expectativas_mensais": ("focus_mensais_2026.json", 2026),
+    "expectativas_anuais": ("focus_anuais_2026.json", 2026),
+    "expectativas_datas_referencia": ("focus_datas_referencia.json", None),
+    "juros_diaria": ("juros_diaria_2026.json", 2026),
+    "juros_mensal": ("juros_mensal_2026.json", 2026),
+    "juros_parametros_consulta": ("juros_parametros_consulta.json", None),
+    "juros_consulta_datas": ("juros_consulta_datas.json", None),
+}
+
+
+def _linhas(nome: str) -> list[dict[str, Any]]:
+    return json.loads((FIX / nome).read_text(encoding="utf-8"))["value"]
+
+
+def _bruto(
+    raiz: Path, dataset: str, linhas: list[dict[str, Any]], ano: int | None
+) -> Path:
+    spec = DATASETS[dataset]
+    nome = dataset if ano is None else f"{dataset}_{ano}"
+    caminho = raiz / spec.group / f"{nome}.json"
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_bytes(serialize_rows(spec, linhas))
+    return caminho
+
+
+@pytest.fixture
+def raw(tmp_path: Path) -> Path:
+    raiz = tmp_path / "raw"
+    for dataset, (fixture, ano) in FONTES.items():
+        _bruto(raiz, dataset, _linhas(fixture), ano)
+    return raiz
+
+
+def _dataset_dir(lake: Path, dataset: str) -> Path:
+    return lake / "bcb-microdados" / dataset
+
+
+def test_o_conversor_declara_os_dezessete_datasets_novos_e_os_seis_antigos() -> None:
+    assert len(ODATA_DATASETS) == 17
+    assert converter.datasets() == TODOS
+    assert TODOS[:6] == [
+        "scr",
+        "estban_municipio",
+        "estban_agencia",
+        "cosif",
+        "pix_municipio_transacoes",
+        "scr_sub_regiao",
+    ]
+    assert set(ODATA_DATASETS) == set(DATASETS)
+
+
+def test_converte_tudo_conforme_o_contrato_do_lake(raw: Path, tmp_path: Path) -> None:
+    lake = tmp_path / "lake"
+    res = converter.convert(raw, lake)
+    assert res.errors == [] and res.converted == len(FONTES) and res.skipped == 0
+    for dataset in FONTES:
+        assert check_dataset(_dataset_dir(lake, dataset)) == [], dataset
+
+
+def test_fidelidade_nenhuma_coluna_nem_linha_e_perdida(
+    raw: Path, tmp_path: Path
+) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+    for dataset, (fixture, ano) in FONTES.items():
+        linhas = _linhas(fixture)
+        colunas_da_fonte = {_snake(c) for r in linhas for c in r}
+        df = pl.read_parquet(next(_dataset_dir(lake, dataset).rglob("*.parquet")))
+        assert set(df.columns) == colunas_da_fonte, dataset  # a partição não é coluna
+        assert df.height == len(linhas), dataset
+        partido = "ano=" in str(next(_dataset_dir(lake, dataset).rglob("*.parquet")))
+        assert partido == (ano is not None), dataset
+
+
+def test_nulos_e_valores_da_fonte_chegam_intactos(raw: Path, tmp_path: Path) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+    selic = _linhas("focus_selic_2026.json")
+    df = pl.read_parquet(
+        next(_dataset_dir(lake, "expectativas_selic").rglob("*.parquet"))
+    )
+    chave = ["data", "reuniao", "base_calculo"]
+    esperado = {(r["Data"], r["Reuniao"], r["baseCalculo"]): r for r in selic}
+    for linha in df.iter_rows(named=True):
+        fonte = esperado[
+            (linha["data"].isoformat(), linha["reuniao"], linha["base_calculo"])
+        ]
+        assert linha["media"] == fonte["Media"]
+        assert linha["mediana"] == fonte["Mediana"]
+        assert linha["desvio_padrao"] == fonte["DesvioPadrao"]
+        assert linha["numero_respondentes"] == fonte["numeroRespondentes"]
+    assert df.select(chave).unique().height == df.height  # a chave natural é única
+
+
+def test_tipos(raw: Path, tmp_path: Path) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+
+    def esquema(dataset: str) -> dict[str, Any]:
+        return dict(
+            pl.read_parquet(next(_dataset_dir(lake, dataset).rglob("*.parquet"))).schema
+        )
+
+    selic = esquema("expectativas_selic")
+    assert selic["data"] == pl.Date and selic["media"] == pl.Float64
+    assert (
+        selic["numero_respondentes"] == pl.Int64 and selic["base_calculo"] == pl.Int64
+    )
+    assert selic["reuniao"] == pl.String and selic["indicador"] == pl.String
+    # o Top 5 da Selic tem colunas em minúsculas e o coeficiente de variação
+    assert esquema("expectativas_top5_selic")["coeficiente_variacao"] == pl.Float64
+    assert esquema("expectativas_anuais")["data_referencia"] == pl.String  # "11/2028"
+    diaria = esquema("juros_diaria")
+    assert diaria["inicio_periodo"] == pl.Date and diaria["fim_periodo"] == pl.Date
+    assert diaria["codigo_segmento"] == pl.String  # código com zeros à esquerda é texto
+    assert diaria["cnpj8"] == pl.String and diaria["posicao"] == pl.Int64
+    assert diaria["taxa_juros_ao_mes"] == pl.Float64
+    assert esquema("juros_mensal")["ano_mes"] == pl.String
+    dim = esquema("expectativas_datas_referencia")
+    assert dim["data_referencia1"] == pl.Date
+
+
+def test_juros_diaria_traz_os_codigos_que_a_outra_consulta_devolve_nulos(
+    raw: Path, tmp_path: Path
+) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+    df = pl.read_parquet(next(_dataset_dir(lake, "juros_diaria").rglob("*.parquet")))
+    assert df["codigo_segmento"].null_count() == 0
+    assert df["codigo_modalidade"].null_count() == 0
+
+
+def test_segunda_conversao_pula_tudo_e_so_o_que_mudou_reconverte(
+    raw: Path, tmp_path: Path
+) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+    de_novo = converter.convert(raw, lake)
+    assert (de_novo.converted, de_novo.skipped, de_novo.errors) == (0, len(FONTES), [])
+
+    selic = _linhas("focus_selic_2026.json")
+    selic[0]["Mediana"] = 1.0
+    _bruto(raw, "expectativas_selic", selic, 2026)
+    depois = converter.convert(raw, lake)
+    assert (depois.converted, depois.skipped) == (1, len(FONTES) - 1)
+    df = pl.read_parquet(
+        next(_dataset_dir(lake, "expectativas_selic").rglob("*.parquet"))
+    )
+    assert df.height == len(selic) and 1.0 in df["mediana"].to_list()
+
+
+def test_ano_novo_e_uma_particao_nova_e_a_antiga_fica(
+    raw: Path, tmp_path: Path
+) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+    de_2025 = [
+        {**r, "Data": r["Data"].replace("2026", "2025")}
+        for r in _linhas("focus_selic_2026.json")
+    ]
+    _bruto(raw, "expectativas_selic", de_2025, 2025)
+    res = converter.convert(raw, lake)
+    assert res.converted == 1 and res.errors == []
+    diretorio = _dataset_dir(lake, "expectativas_selic")
+    assert sorted(p.name for p in diretorio.glob("ano=*")) == ["ano=2025", "ano=2026"]
+    assert check_dataset(diretorio) == []
+    df = pl.scan_parquet(
+        str(diretorio / "**/*.parquet"), hive_partitioning=True
+    ).collect()
+    assert sorted(df["ano"].unique().to_list()) == [2025, 2026]
+    assert df.height == 2 * 192
+
+
+def test_arquivo_com_linha_de_outro_ano_e_erro_e_nao_grava(tmp_path: Path) -> None:
+    raiz = tmp_path / "raw"
+    linhas = _linhas("focus_selic_2026.json")
+    linhas[5]["Data"] = "2025-12-30"
+    _bruto(raiz, "expectativas_selic", linhas, 2026)
+    res = converter.convert(raiz, tmp_path / "lake")
+    assert res.converted == 0 and len(res.errors) == 1
+    assert "expectativas_selic_2026.json" in res.errors[0] and "2025" in res.errors[0]
+    assert not list((tmp_path / "lake").rglob("*.parquet"))
+
+
+def test_arquivo_vazio_e_erro(tmp_path: Path) -> None:
+    raiz = tmp_path / "raw" / "expectativas"
+    raiz.mkdir(parents=True)
+    (raiz / "expectativas_selic_2026.json").write_text('{"value":[]}')
+    res = converter.convert(tmp_path / "raw", tmp_path / "lake")
+    assert res.converted == 0 and "sem linhas" in res.errors[0]
+
+
+def test_so_os_datasets_pedidos(raw: Path, tmp_path: Path) -> None:
+    lake = tmp_path / "lake"
+    res = converter.convert(raw, lake, datasets=["juros_mensal"])
+    assert res.converted == 1
+    assert [p.name for p in (lake / "bcb-microdados").iterdir()] == ["juros_mensal"]
+
+
+def test_force_reconverte(raw: Path, tmp_path: Path) -> None:
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake, datasets=["juros_mensal"])
+    res = converter.convert(raw, lake, datasets=["juros_mensal"], force=True)
+    assert res.converted == 1 and res.skipped == 0
+
+
+def test_nome_fora_do_padrao_e_ignorado_sem_erro(raw: Path, tmp_path: Path) -> None:
+    (raw / "expectativas" / "anotacao.json").write_text("{}")
+    (raw / "expectativas" / "expectativas_inexistente_2026.json").write_text("{}")
+    res = converter.convert(raw, tmp_path / "lake")
+    assert res.errors == [] and res.converted == len(FONTES)
+
+
+def test_o_ano_do_nome_vale_so_para_conjunto_com_data(tmp_path: Path) -> None:
+    raiz = tmp_path / "raw" / "juros"
+    raiz.mkdir(parents=True)
+    linhas = _linhas("juros_parametros_consulta.json")
+    (raiz / "juros_parametros_consulta_2026.json").write_bytes(
+        serialize_rows(DATASETS["juros_parametros_consulta"], linhas)
+    )
+    res = converter.convert(tmp_path / "raw", tmp_path / "lake")
+    assert res.converted == 0 and res.errors == []
+
+
+# --- inventário ----------------------------------------------------------------------
+
+
+def _planejado(itens: list[Planned], caminho: Path) -> Planned:
+    (item,) = [i for i in itens if i.path == caminho]
+    return item
+
+
+def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
+    (raw / "expectativas" / "anotacao.pdf").write_bytes(b"%PDF")
+    (raw / "expectativas" / "expectativas_selic_2026.json.tmp").write_bytes(b"x")
+    antigo = raw / "scr" / "scrdata_2023@20240101.zip"
+    novo = raw / "scr" / "scrdata_2023@20250101.zip"
+    outro = raw / "estban_agencia" / "estban_agencia_2025-01@20250301.zip"
+    pix = raw / "pix_municipio_transacoes" / "pix_municipio_transacoes_2025-09.json"
+    cosif = raw / "cosif" / "cosif_bancos_2025-01@20250301.zip"
+    for p in (antigo, novo, outro, pix, cosif):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"PK")
+    itens = converter.inventory(raw)
+
+    for dataset, (_, ano) in FONTES.items():
+        nome = dataset if ano is None else f"{dataset}_{ano}"
+        item = _planejado(itens, raw / DATASETS[dataset].group / f"{nome}.json")
+        assert (item.dataset, item.skip_reason) == (dataset, None)
+    assert _planejado(itens, antigo).skip_reason == "superado"
+    assert _planejado(itens, novo).dataset == "scr"
+    assert _planejado(itens, outro).dataset == "estban_agencia"
+    assert _planejado(itens, pix).dataset == "pix_municipio_transacoes"
+    assert _planejado(itens, cosif).dataset == "cosif"
+    assert (
+        _planejado(itens, raw / "expectativas" / "anotacao.pdf").skip_reason
+        == "nao_tabular"
+    )
+    # sidecar de manifesto e temporário não são dado
+    assert all(not i.path.name.endswith((".manifest.json", ".tmp")) for i in itens)
+
+
+def test_inventario_sem_bruto_e_lista_vazia(tmp_path: Path) -> None:
+    (tmp_path / "raw").mkdir()
+    assert converter.inventory(tmp_path / "raw") == []
+
+
+def test_inventario_serve_a_auditoria_do_lake(raw: Path) -> None:
+    """``converter_inventory`` do core enxerga o ``inventory()`` do conversor."""
+    from quantilica.core.lake import converter_inventory
+
+    itens = converter_inventory(converter, raw)
+    assert itens is not None and len(itens) == len(FONTES)
+    assert {i.dataset for i in itens} == set(FONTES)

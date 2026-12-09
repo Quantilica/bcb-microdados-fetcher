@@ -48,6 +48,7 @@ from quantilica.core.manifests import (
 )
 from quantilica.core.odata import PageFetcher, iter_odata_key_pages
 
+from .client import olinda_url
 from .constants import OLINDA_PAGE_SIZE, OlindaDataset
 
 logger = logging.getLogger(__name__)
@@ -335,7 +336,6 @@ def sync_olinda_entry(
     page_size: int = OLINDA_PAGE_SIZE,
     source_id: str = "bcb-microdados",
     producer: str = "bcb-microdados",
-    url_for: Callable[[Mapping[str, str]], str] | None = None,
 ) -> SyncOutcome:
     """Coleta uma entrada (um ano de um conjunto, ou uma dimensão) e grava ``path``.
 
@@ -350,7 +350,6 @@ def sync_olinda_entry(
         page_size: ``$top`` de cada página.
         source_id: Fonte do manifesto.
         producer: Produtor do manifesto.
-        url_for: Monta a URL de uma página a partir dos parâmetros (para o manifesto).
 
     Raises:
         FetchError: A fonte devolveu vazio ou muito menos linhas do que já havia
@@ -386,7 +385,7 @@ def sync_olinda_entry(
     data = serialize_rows(spec, merged)
     digest = hashlib.sha256(data).hexdigest()
     first_params = recorder.first or {}
-    url = url_for(first_params) if url_for else spec.url
+    url = olinda_url(spec.url, {"$format": "json", **first_params})
     unchanged = (
         path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
     )

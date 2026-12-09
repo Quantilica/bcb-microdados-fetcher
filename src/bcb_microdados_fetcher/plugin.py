@@ -17,7 +17,7 @@ from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
 
 from .catalog import GROUP_ALIASES, GROUPS, group_failures, list_datasets
-from .client import bcb_client, olinda_page_fetcher, olinda_url
+from .client import bcb_client, olinda_page_fetcher
 from .constants import OLINDA_ODATA_DATASETS
 from .geracao import manter_geracao_vigente, versao_vigente_anterior
 from .odata_sync import OLINDA_ODATA_PROTOCOL, is_frozen, sync_olinda_entry
@@ -189,7 +189,6 @@ class BcbMicrodadosApp(FetcherApp):
             force=force,
             source_id=self.source_id,
             producer=self.name,
-            url_for=lambda params: olinda_url(spec.url, {"$format": "json", **params}),
         )
         motivo = MOTIVOS_ODATA.get(outcome.status)
         if motivo is not None:
