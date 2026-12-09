@@ -370,7 +370,13 @@ def sync_olinda_entry(
 
     if progress is not None:
         progress(0, 0)
-    existing = read_rows(path)
+    try:
+        existing = read_rows(path)
+    except (OSError, ValueError, FetchError) as exc:
+        # Arquivo truncado ou de outro formato: não trava a entrada para sempre,
+        # recoleta o ano inteiro e troca o arquivo.
+        logger.warning("%s ilegível (%s); recoletando do começo", path.name, exc)
+        existing, force = [], True
     recorder = _Recorder(fetch)
     if spec.key is None:
         start: str | None = None

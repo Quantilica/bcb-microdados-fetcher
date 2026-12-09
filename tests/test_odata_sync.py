@@ -528,3 +528,15 @@ def test_resposta_json_sem_value_e_erro_e_nao_pagina_vazia(
             2026,
             _caminho(tmp_path, "expectativas_selic", 2026),
         )
+
+
+def test_arquivo_local_ilegivel_e_recoletado_em_vez_de_travar(
+    tmp_path: Path, selic: list[dict[str, Any]]
+) -> None:
+    caminho = _caminho(tmp_path, "expectativas_selic", 2026)
+    caminho.parent.mkdir(parents=True)
+    caminho.write_bytes(b'{"value":[\n{"Indicador":"Selic","Data":"2026-0')  # truncado
+    out = _sync(FakeOlinda({"ExpectativasMercadoSelic": selic}), SELIC, 2026, caminho)
+    assert out.status == "created" and out.rows == 192
+    assert out.window_start == "2026-01-01"
+    assert len(read_rows(caminho)) == 192

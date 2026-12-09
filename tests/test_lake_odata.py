@@ -11,6 +11,7 @@ import pytest
 from quantilica.analytics.lake import check_dataset
 from quantilica.core.lake import Planned
 
+from bcb_microdados_fetcher.client import olinda_page_fetcher
 from bcb_microdados_fetcher.constants import OLINDA_ODATA_DATASETS as DATASETS
 from bcb_microdados_fetcher.lake import (
     DATASETS as TODOS,
@@ -20,7 +21,9 @@ from bcb_microdados_fetcher.lake import (
     _snake,
     converter,
 )
-from bcb_microdados_fetcher.odata_sync import serialize_rows
+from bcb_microdados_fetcher.odata_sync import serialize_rows, sync_olinda_entry
+
+from .olinda_fake import FakeOlinda, cliente
 
 FIX = Path(__file__).parent / "fixtures" / "olinda"
 
@@ -302,3 +305,38 @@ def test_inventario_serve_a_auditoria_do_lake(raw: Path) -> None:
     itens = converter_inventory(converter, raw)
     assert itens is not None and len(itens) == len(FONTES)
     assert {i.dataset for i in itens} == set(FONTES)
+
+
+def test_dia_seguinte_sem_mudanca_na_fonte_nao_reconverte_o_lake(
+    tmp_path: Path,
+) -> None:
+    """Regeração: sem ETag, o mesmo dado no dia seguinte não mexe no lake."""
+    import datetime as dt
+
+    spec = DATASETS["expectativas_selic"]
+    fake = FakeOlinda({"ExpectativasMercadoSelic": _linhas("focus_selic_2026.json")})
+    raw = tmp_path / "raw" / "expectativas" / "expectativas_selic_2026.json"
+    lake = tmp_path / "lake"
+
+    def coletar(dia: dt.date) -> str:
+        with cliente(fake) as http:
+            return sync_olinda_entry(
+                olinda_page_fetcher(http, spec.url),
+                spec,
+                2026,
+                raw,
+                today=dia,
+                page_size=40,
+            ).status
+
+    assert coletar(dt.date(2026, 12, 7)) == "created"
+    primeira = converter.convert(tmp_path / "raw", lake)
+    assert (primeira.converted, primeira.errors) == (1, [])
+    assert coletar(dt.date(2026, 12, 8)) == "unchanged"
+    segunda = converter.convert(tmp_path / "raw", lake)
+    assert (segunda.converted, segunda.skipped, segunda.errors) == (0, 1, [])
+    # uma revisão dentro da janela muda o arquivo e reconverte só esse ano
+    fake.conjuntos["ExpectativasMercadoSelic"][-1]["Mediana"] = 1.23
+    assert coletar(dt.date(2026, 12, 9)) == "updated"
+    terceira = converter.convert(tmp_path / "raw", lake)
+    assert (terceira.converted, terceira.skipped) == (1, 0)
