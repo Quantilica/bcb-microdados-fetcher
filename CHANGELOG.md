@@ -19,6 +19,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Alterado
 
+- Piso de `quantilica-core` sobe de 0.24.0 para 0.25.0 (política do host compartilhada entre as threads do `sync`, que o ritmo do Olinda exige), na dependência base e no extra `docs`.
 - A lista de grupos de `list_datasets()` passa a incluir `expectativas` e `juros`; o teste que a conferia foi atualizado. Nenhum comportamento de SCR, ESTBAN, COSIF ou Pix mudou, além do ritmo de requisições ao host do Olinda.
 
 ## [0.7.2] - 2026-12-05
