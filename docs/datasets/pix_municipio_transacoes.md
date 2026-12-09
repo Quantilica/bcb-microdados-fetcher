@@ -126,10 +126,14 @@ Transações e valor por UF no último mês completo, pelo lado do pagador:
 import polars as pl
 from datetime import date
 
-pix = pl.scan_parquet("lake/bcb-microdados/pix_municipio_transacoes/**/*.parquet", hive_partitioning=True)
+pix = pl.scan_parquet(
+    "lake/bcb-microdados/pix_municipio_transacoes/**/*.parquet", hive_partitioning=True
+)
 mes = pl.col("ano") * 100 + pl.col("mes")
 hoje = date.today()
-ultimo = pix.select(mes.filter(mes < hoje.year * 100 + hoje.month).max()).collect().item()
+ultimo = (
+    pix.select(mes.filter(mes < hoje.year * 100 + hoje.month).max()).collect().item()
+)
 por_uf = (
     pix.filter((mes == ultimo) & pl.col("codigo_ibge").is_not_null())
     .group_by("estado")

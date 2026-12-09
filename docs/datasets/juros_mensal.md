@@ -100,7 +100,9 @@ Menor taxa ao ano por modalidade no último mês publicado:
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/juros_mensal/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/juros_mensal/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("ano_mes").max()).collect().item()
 melhores = (
     df.filter((pl.col("ano_mes") == ultimo) & (pl.col("posicao") == 1))

@@ -114,7 +114,9 @@ Curva da Selic esperada (mediana) por reunião do Copom no último dia, com a ba
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_selic/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_selic/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 curva = (
     df.filter((pl.col("data") == ultimo) & (pl.col("base_calculo") == 1))

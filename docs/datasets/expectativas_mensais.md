@@ -113,7 +113,9 @@ Mediana das expectativas de IPCA do último dia, por mês de referência, com a 
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_mensais/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_mensais/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 curva = (
     df.filter(
@@ -122,7 +124,10 @@ curva = (
         & (pl.col("base_calculo") == 1)
     )
     .select("data_referencia", "mediana", "numero_respondentes")
-    .sort(pl.col("data_referencia").str.slice(3, 4), pl.col("data_referencia").str.slice(0, 2))
+    .sort(
+        pl.col("data_referencia").str.slice(3, 4),
+        pl.col("data_referencia").str.slice(0, 2),
+    )
     .collect()
 )
 ```

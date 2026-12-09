@@ -140,7 +140,9 @@ scr = pl.scan_parquet("lake/bcb-microdados/scr/**/*.parquet", hive_partitioning=
 inad = (
     scr.group_by("ano", "mes", "cliente")
     .agg(pl.col("carteira_ativa").sum(), pl.col("carteira_inadimplencia").sum())
-    .with_columns((pl.col("carteira_inadimplencia") / pl.col("carteira_ativa")).alias("taxa"))
+    .with_columns(
+        (pl.col("carteira_inadimplencia") / pl.col("carteira_ativa")).alias("taxa")
+    )
     .sort("ano", "mes", "cliente")
     .collect()
 )

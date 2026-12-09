@@ -112,7 +112,10 @@ Mediana do IPCA do 13º ao 24º mês esperada pelo Top 5 de longo prazo, desde o
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_top5_inflacao_24_meses/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_top5_inflacao_24_meses/**/*.parquet",
+    hive_partitioning=True,
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 serie = (
     df.filter(

@@ -110,7 +110,9 @@ Mediana do câmbio esperado pelo Top 5 de médio prazo, por ano de referência, 
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_top5_anuais/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_top5_anuais/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 cambio = (
     df.filter(

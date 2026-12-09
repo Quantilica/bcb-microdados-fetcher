@@ -121,11 +121,17 @@ Carteira de pessoa física por sub-região em um mês, em R$ bilhões:
 ```python
 import polars as pl
 
-sub = pl.scan_parquet("lake/bcb-microdados/scr_sub_regiao/**/*.parquet", hive_partitioning=True)
+sub = pl.scan_parquet(
+    "lake/bcb-microdados/scr_sub_regiao/**/*.parquet", hive_partitioning=True
+)
 pf = (
-    sub.filter((pl.col("ano") == 2026) & (pl.col("mes") == 6) & (pl.col("cliente") == "PF"))
+    sub.filter(
+        (pl.col("ano") == 2026) & (pl.col("mes") == 6) & (pl.col("cliente") == "PF")
+    )
     .group_by("sub_regiao")
-    .agg((pl.col("carteira").cast(pl.Float64).sum() / 1e6).alias("carteira_bi"))  # R$ mil -> R$ bi
+    .agg(
+        (pl.col("carteira").cast(pl.Float64).sum() / 1e6).alias("carteira_bi")
+    )  # R$ mil -> R$ bi
     .sort("carteira_bi", descending=True)
     .collect()
 )

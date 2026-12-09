@@ -113,7 +113,9 @@ Selic esperada (mediana) pelo Top 5 de curto prazo por reunião, no último dia:
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_top5_selic/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_top5_selic/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 curva = (
     df.filter((pl.col("data") == ultimo) & (pl.col("tipo_calculo") == "C"))

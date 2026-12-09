@@ -89,10 +89,9 @@ Datas de referência do Top 5 para o IPCA nos meses de 2026:
 import polars as pl
 
 df = pl.read_parquet("lake/bcb-microdados/expectativas_datas_referencia/*.parquet")
-ipca = (
-    df.filter((pl.col("indicador") == "IPCA") & pl.col("periodo").str.ends_with("/2026"))
-    .sort(pl.col("periodo").str.slice(3, 4), pl.col("periodo").str.slice(0, 2))
-)
+ipca = df.filter(
+    (pl.col("indicador") == "IPCA") & pl.col("periodo").str.ends_with("/2026")
+).sort(pl.col("periodo").str.slice(3, 4), pl.col("periodo").str.slice(0, 2))
 ```
 
 ## Referências

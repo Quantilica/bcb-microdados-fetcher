@@ -112,7 +112,10 @@ Mediana da expectativa de IPCA para os próximos 12 meses, sem suavização, nos
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_inflacao_12_meses/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_inflacao_12_meses/**/*.parquet",
+    hive_partitioning=True,
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 serie = (
     df.filter(

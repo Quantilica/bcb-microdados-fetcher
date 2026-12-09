@@ -110,7 +110,9 @@ Mediana do IPCA esperado pelo Top 5 de curto prazo, por mês de referência, no 
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_top5_mensais/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_top5_mensais/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 curva = (
     df.filter(

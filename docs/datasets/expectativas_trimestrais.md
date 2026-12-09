@@ -114,7 +114,9 @@ Mediana das expectativas de PIB total por trimestre de referência, no último d
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_trimestrais/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_trimestrais/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 pib = (
     df.filter(

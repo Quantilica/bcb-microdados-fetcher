@@ -153,9 +153,16 @@ Ativo total dos conglomerados prudenciais por mês, sem dupla contagem (só o ba
 ```python
 import polars as pl
 
-ATIVO = ["10000007", "20000004", "1000000009", "2000000008"]  # classes 1 e 2, nos dois planos
+ATIVO = [
+    "10000007",
+    "20000004",
+    "1000000009",
+    "2000000008",
+]  # classes 1 e 2, nos dois planos
 
-cosif = pl.scan_parquet("lake/bcb-microdados/cosif/**/*.parquet", hive_partitioning=True)
+cosif = pl.scan_parquet(
+    "lake/bcb-microdados/cosif/**/*.parquet", hive_partitioning=True
+)
 ativo = (
     cosif.filter(
         (pl.col("segmento") == "prudencial")

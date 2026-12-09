@@ -106,7 +106,9 @@ Menor taxa de juros do cartão de crédito rotativo (pessoa física) na janela m
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/juros_diaria/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/juros_diaria/**/*.parquet", hive_partitioning=True
+)
 ultima = df.select(pl.col("inicio_periodo").max()).collect().item()
 ranking = (
     df.filter(

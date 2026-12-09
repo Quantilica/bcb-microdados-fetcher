@@ -112,7 +112,10 @@ Mediana do IPCA esperado pelo Top 5, por trimestre de referência, nos três tip
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_top5_trimestrais/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_top5_trimestrais/**/*.parquet",
+    hive_partitioning=True,
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 ipca = (
     df.filter((pl.col("data") == ultimo) & (pl.col("indicador") == "IPCA"))

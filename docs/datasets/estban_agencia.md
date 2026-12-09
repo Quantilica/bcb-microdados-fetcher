@@ -114,7 +114,9 @@ Número de agências por instituição em um mês:
 ```python
 import polars as pl
 
-ag = pl.scan_parquet("lake/bcb-microdados/estban_agencia/**/*.parquet", hive_partitioning=True)
+ag = pl.scan_parquet(
+    "lake/bcb-microdados/estban_agencia/**/*.parquet", hive_partitioning=True
+)
 agencias = (
     ag.filter((pl.col("data_base") == 202506) & (pl.col("verbete_codigo") == "399"))
     .group_by("cnpj", "nome_instituicao")

@@ -191,9 +191,13 @@ Crédito (verbete 160) e poupança (420) por UF em um mês, em R$ bilhões:
 ```python
 import polars as pl
 
-estban = pl.scan_parquet("lake/bcb-microdados/estban_municipio/**/*.parquet", hive_partitioning=True)
+estban = pl.scan_parquet(
+    "lake/bcb-microdados/estban_municipio/**/*.parquet", hive_partitioning=True
+)
 por_uf = (
-    estban.filter((pl.col("data_base") == 202506) & pl.col("verbete_codigo").is_in(["160", "420"]))
+    estban.filter(
+        (pl.col("data_base") == 202506) & pl.col("verbete_codigo").is_in(["160", "420"])
+    )
     .group_by("uf", "verbete_codigo")
     .agg((pl.col("valor").sum() / 1e9).alias("bi"))
     .collect()

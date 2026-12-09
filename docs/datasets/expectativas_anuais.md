@@ -115,7 +115,9 @@ Evolução da mediana da expectativa de IPCA para o ano seguinte, ao longo do ú
 ```python
 import polars as pl
 
-df = pl.scan_parquet("lake/bcb-microdados/expectativas_anuais/**/*.parquet", hive_partitioning=True)
+df = pl.scan_parquet(
+    "lake/bcb-microdados/expectativas_anuais/**/*.parquet", hive_partitioning=True
+)
 ultimo = df.select(pl.col("data").max()).collect().item()
 alvo = str(ultimo.year + 1)
 serie = (
