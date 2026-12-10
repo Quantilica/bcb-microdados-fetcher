@@ -57,12 +57,12 @@ from .constants import (
     PIX_DATASET,
     SCR_DATASET,
     SCR_SUBREGIAO_DATASET,
+    SOURCE_ID,
     OlindaDataset,
     moeda_for_date,
 )
 from .odata_sync import read_rows
 
-SOURCE_ID = "bcb-microdados"
 #: datasets dos conjuntos OData do Olinda (Focus e taxas de juros), um por conjunto. A
 #: pasta do bruto de cada um tem o mesmo nome (o grupo do ``sync``).
 ODATA_DATASETS = tuple(d.dataset for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS))
