@@ -253,11 +253,8 @@ GROUP_ALIASES: dict[str, list[str]] = {
     "scr_risco": ["scr_sub_regiao"],
     "expectativas": _FOCUS,
     "focus": _FOCUS,
-    "expectativas_focus": _FOCUS,
     "expectativas-focus": _FOCUS,
     "juros": _JUROS,
-    "taxas_juros": _JUROS,
-    "taxa_juros": _JUROS,
     "taxas-juros": _JUROS,
     "taxa-juros": _JUROS,
 }

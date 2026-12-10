@@ -91,11 +91,10 @@ def test_cada_conjunto_e_um_grupo_e_o_tema_e_apelido() -> None:
     for apelido in (
         "expectativas",
         "focus",
-        "expectativas_focus",
         "expectativas-focus",
     ):
         assert catalog.list_datasets(apelido) == _focus(), apelido
-    for apelido in ("juros", "taxas_juros", "taxa_juros", "taxas-juros", "taxa-juros"):
+    for apelido in ("juros", "taxas-juros", "taxa-juros"):
         assert catalog.list_datasets(apelido) == _juros(), apelido
     assert catalog.resolve_group("juros-mensal") == ["juros-mensal"]
     assert catalog.resolve_group("nao-existe") == []

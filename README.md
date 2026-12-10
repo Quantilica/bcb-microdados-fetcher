@@ -44,7 +44,7 @@ quantilica bcb-microdados check
 quantilica bcb-microdados sync -o /data/bcb-microdados
 
 # Só o Focus e as taxas de juros (sync incremental: rebaixa os últimos 14 dias).
-# `expectativas` (ou `focus`) e `juros` (ou `taxas_juros`) são apelidos que reúnem
+# `expectativas` (ou `focus`) e `juros` (ou `taxas-juros`) são apelidos que reúnem
 # os conjuntos `expectativas-*` e `juros-*`; cada conjunto também é um grupo.
 quantilica bcb-microdados sync expectativas juros -o /data/bcb-microdados
 quantilica bcb-microdados sync expectativas-selic juros-mensal -o /data/bcb-microdados

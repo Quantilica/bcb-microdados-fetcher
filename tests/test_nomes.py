@@ -102,11 +102,10 @@ def test_apelidos_de_grupo_reunem_os_conjuntos_de_cada_servico() -> None:
     for apelido in (
         "expectativas",
         "focus",
-        "expectativas_focus",
         "expectativas-focus",
     ):
         assert catalog.GROUP_ALIASES[apelido] == focus
-    for apelido in ("juros", "taxas_juros", "taxa_juros", "taxas-juros", "taxa-juros"):
+    for apelido in ("juros", "taxas-juros", "taxa-juros"):
         assert catalog.GROUP_ALIASES[apelido] == juros
     # nenhum apelido tapa o nome de um grupo
     assert not set(catalog.GROUP_ALIASES) & set(catalog.GROUPS)
