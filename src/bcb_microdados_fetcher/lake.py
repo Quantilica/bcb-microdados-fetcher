@@ -608,6 +608,19 @@ def _read_odata(
     return df, {"ano": ano}
 
 
+def _e_scr(raw_file: Path) -> bool:
+    """Arquivo do SCR.data: pasta ``scr/`` e nome ``scr_<período>``.
+
+    O nome antigo (``scrdata_*``) não é lido: gravaria chaves de lake ao lado das
+    novas na mesma partição e duplicaria as linhas. O bruto antigo é renomeado antes
+    (``quantilica.renomeacoes``).
+    """
+    return (
+        raw_file.parent.name.lower() == SCR_DATASET
+        and raw_file.name.lower().startswith(f"{SCR_DATASET}_")
+    )
+
+
 def _dataset_do_bruto(raw_file: Path) -> str | None:
     """O dataset que o ``convert`` daria a ``raw_file`` (``None`` se a nenhum)."""
     fname = raw_file.name.lower()
@@ -615,8 +628,10 @@ def _dataset_do_bruto(raw_file: Path) -> str | None:
     if parent in OLINDA_ODATA_DATASETS:
         achado = _odata_do_arquivo(raw_file)
         return achado[0].dataset if achado else None
-    if parent in OLINDA_DATASETS or parent == SCR_DATASET or parent in ESTBAN_DATASETS:
+    if parent in OLINDA_DATASETS or parent in ESTBAN_DATASETS:
         return parent
+    if _e_scr(raw_file):
+        return SCR_DATASET
     if (
         "cosif" in fname
         or "cosif" in parent
@@ -742,7 +757,7 @@ class BcbMicrodadosLakeConverter:
                 if parent in writers:
                     self._convert_olinda(raw_file, parent, writers[parent], res)
             # 1. SCR.data
-            elif parent == SCR_DATASET:
+            elif _e_scr(raw_file):
                 if SCR_DATASET in writers:
                     self._convert_scr(raw_file, writers[SCR_DATASET], res)
             # 2. ESTBAN (uma pasta por dataset)

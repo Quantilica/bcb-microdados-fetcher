@@ -137,3 +137,35 @@ def test_o_lake_nao_le_a_pasta_legada_da_estban(tmp_path: Path) -> None:
     itens = converter.inventory(raw)
     assert {i.skip_reason for i in itens} == {"nao_tabular"}
     assert {i.dataset for i in itens} == {None}
+
+
+def test_scr_so_converte_o_prefixo_novo(tmp_path: Path) -> None:
+    """``scr/scrdata_*`` (bruto ainda não renomeado) não é lido: gravaria chaves
+    antigas ao lado das novas na mesma partição e duplicaria as linhas."""
+    from .test_lake import _scr_csv
+
+    raw = tmp_path / "raw"
+    pasta = raw / "scr"
+    pasta.mkdir(parents=True)
+    antigo = pasta / "scrdata_2024@20261101.zip"
+    novo = pasta / "scr_2024@20261101.zip"
+    for caminho in (antigo, novo):
+        with zipfile.ZipFile(caminho, "w") as zf:
+            zf.writestr("scrdata_202401.csv", _scr_csv(1))
+
+    itens = {i.path: i for i in converter.inventory(raw)}
+    assert (itens[antigo].dataset, itens[antigo].skip_reason) == (None, "nao_tabular")
+    assert (itens[novo].dataset, itens[novo].skip_reason) == ("scr", None)
+
+    lake = tmp_path / "lake"
+    res = converter.convert(raw, lake)
+    assert (res.converted, res.skipped, res.errors) == (1, 0, [])
+    parquets = list((lake / SOURCE_ID / "scr").rglob("*.parquet"))
+    assert len(parquets) == 1 and parquets[0].name.startswith("scr_2024__")
+
+    # só o nome antigo: nada é convertido
+    novo.unlink()
+    lake2 = tmp_path / "lake2"
+    res = converter.convert(raw, lake2)
+    assert (res.converted, res.skipped, res.errors) == (0, 0, [])
+    assert not list(lake2.rglob("*.parquet"))
