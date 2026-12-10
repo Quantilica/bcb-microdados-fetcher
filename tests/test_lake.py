@@ -431,7 +431,7 @@ def _stage(tmp_path: Path, group: str, name: str, fixture: str) -> Path:
     return raw
 
 
-def test_pix_municipio_transacoes_lake(tmp_path: Path) -> None:
+def test_lake_do_pix(tmp_path: Path) -> None:
     raw = _stage(
         tmp_path,
         "pix-municipio-transacoes",
@@ -461,7 +461,7 @@ def test_pix_municipio_transacoes_lake(tmp_path: Path) -> None:
     assert (again.converted, again.skipped, again.errors) == (0, 1, [])
 
 
-def test_scr_sub_regiao_is_not_taken_by_scr_converter(tmp_path: Path) -> None:
+def test_sub_regiao_nao_cai_no_conversor_do_scr(tmp_path: Path) -> None:
     raw = _stage(
         tmp_path,
         "scr-sub-regiao",
@@ -482,7 +482,7 @@ def test_scr_sub_regiao_is_not_taken_by_scr_converter(tmp_path: Path) -> None:
     assert isinstance(df.schema["carteira"], pl.Decimal)
 
 
-def test_scr_sub_regiao_risco_descontinuado_fica_nulo_ou_nd(tmp_path: Path) -> None:
+def test_sub_regiao_risco_descontinuado_fica_nulo_ou_nd(tmp_path: Path) -> None:
     raw = _stage(
         tmp_path,
         "scr-sub-regiao",

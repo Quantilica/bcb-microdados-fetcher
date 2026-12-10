@@ -71,7 +71,7 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 ## Conteúdo
 
 - Uma linha por agência, data-base e verbete. Em 2026-06 são 13.119 agências e 45 verbetes (conferido em 2026-11-07).
-- Os verbetes e suas mudanças são os mesmos da ESTBAN por município; a tabela completa está em [estban_municipio](estban-municipio.md#conteúdo).
+- Os verbetes e suas mudanças são os mesmos da ESTBAN por município; a tabela completa está em [estban-municipio](estban-municipio.md#conteúdo).
 - Diferente do arquivo por município, não há contagem de agências (`AGEN_ESPERADAS`, `AGEN_PROCESSADAS`), e o verbete `153` tem valores até 2022-06.
 
 ## Variáveis

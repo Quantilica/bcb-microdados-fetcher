@@ -7,6 +7,22 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Alterado
+
+- **Ids em kebab para a ESTBAN, o SCR e o Pix.** O grupo do catálogo, a pasta do bruto e o dataset do lake passam a ter o mesmo nome, na gramática dos identificadores (minúsculas, dígitos e hífen): `estban_agencia` vira `estban-agencia`, `estban_municipio` vira `estban-municipio`, `pix_municipio_transacoes` vira `pix-municipio-transacoes` e `scr_sub_regiao` vira `scr-sub-regiao`. O `scr` mantém o id e a pasta. O `alias` do `_dataset.json` não muda (o id com `-` trocado por `_`).
+- **ESTBAN: uma pasta por dataset.** A pasta única `estban/` guardava os arquivos por município e por agência. Cada série passa a ter a própria pasta (`estban-municipio/` e `estban-agencia/`), e o conversor do lake identifica o dataset pela pasta, não mais pelo nome do arquivo nem pelas colunas. As páginas dos dois datasets declaram `colecao: estban`.
+- **Nome dos arquivos do bruto.** O prefixo é sempre o nome da pasta: `estban-agencia/estban-agencia_AAAA-MM@AAAAMMDD.zip`, `estban-municipio/estban-municipio_AAAA-MM@AAAAMMDD.zip`, `pix-municipio-transacoes/pix-municipio-transacoes_AAAA-MM.json`, `scr-sub-regiao/scr-sub-regiao_AAAA-MM.json` e, no SCR, `scr/scr_AAAA@AAAAMMDD.zip` (era `scrdata_AAAA@...`; o `base_id` do SCR passa de `scrdata` para `scr`). O Pix e o SCR por sub-região seguem sem carimbo. O nome do arquivo na origem (`scrdata_<ano>.zip`) não muda.
+- **Id da entrada igual ao nome do arquivo sem o carimbo e a extensão.** As entradas mensais da ESTBAN, do COSIF, do Pix e do SCR por sub-região passam de `<base>_AAAA_MM` para `<base>_AAAA-MM` (por exemplo, `estban-agencia_1988-07`, `cosif_bancos_1988-07`).
+- **Apelidos de grupo só com hífen.** Valem `estban` (reúne `estban-agencia` e `estban-municipio`), `estatistica-bancaria` (idem), `scr-data`, `pix-municipio` e `scr-risco`, além de `padrao`, `credito`, `pix`, `bancos`, `balancetes` e `balancos`. Deixam de valer os ids antigos e os apelidos com sublinhado (`scr_data`, `estatistica_bancaria`, `pix_municipio`, `scr_risco`).
+- **Descoberta e `sync`.** A listagem da ESTBAN alimenta dois grupos: uma falha da listagem passa a contar como um erro de descoberta por grupo (`descoberta:estban-agencia` e `descoberta:estban-municipio`).
+- **Documentação dos dados.** As páginas e os esquemas de referência dos quatro datasets foram renomeados; a verificação de `docs/` passa em modo estrito, sem avisos.
+- **O lake só lê os nomes novos.** Bruto ainda nas pastas e prefixos antigos (`estban/`, `pix_municipio_transacoes/`, `scr_sub_regiao/`, `scrdata_*`) não é reconhecido; o bruto existente precisa passar antes pela renomeação, abaixo.
+
+### Adicionado
+
+- **Regra de renomeação do bruto** (`bcb_microdados_fetcher.renomeacoes.renomear`, ponto de entrada `quantilica.renomeacoes`). Recebe o caminho relativo à raiz do bruto e devolve o caminho novo: `bcb-microdados/estban/estban_agencia_1988-07@20230810.zip` vira `bcb-microdados/estban-agencia/estban-agencia_1988-07@20230810.zip`, e o mesmo para `estban_municipio`, `pix_municipio_transacoes`, `scr_sub_regiao` e `scrdata_*`. Não inventa carimbo (arquivo sem `@carimbo` segue sem, o existente é mantido), é idempotente (nome novo devolve `None`), aceita o caminho do sidecar `.manifest.json`, que segue o arquivo, e levanta `ValueError` para nome fora do padrão sob uma pasta antiga, em vez de adivinhar.
+- Testes da regra com nomes reais e, com `BCB_MICRODADOS_RAW_DIR` apontando para o bruto, uma verificação de todos os arquivos das pastas antigas (nenhum erro, regra idempotente, nenhum destino repetido, nome novo válido pela norma de identificadores).
+
 ## [0.8.0] - 2026-12-09
 
 ### Adicionado
