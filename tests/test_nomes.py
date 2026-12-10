@@ -1,8 +1,8 @@
 """Um nome só nos 17 conjuntos do Focus e das taxas de juros.
 
 Grupo do catálogo, pasta do bruto, dataset do lake, página da documentação e prefixo
-do arquivo são o mesmo id em kebab. Os ids legados da fonte (``scr``, ``estban_*``,
-``cosif``, ``pix_*``) migram à parte e ficam fora destas verificações.
+do arquivo são o mesmo id em kebab. A ESTBAN, o SCR e o Pix têm as verificações em
+``test_ids_kebab.py``; o ``cosif`` (prefixo ``cosif_<segmento>``) fica à parte.
 """
 
 from __future__ import annotations
