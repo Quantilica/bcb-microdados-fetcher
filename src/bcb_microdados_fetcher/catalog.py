@@ -7,10 +7,12 @@
   a SPA do BCB (HTML), mas a listagem JSON interna segue respondendo
   (``conteudosite`` -> ``Documentos/byListGuid``). O catálogo usa sempre a ``Url`` da
   listagem, nunca monta o nome do arquivo.
-- **Focus (``expectativas``) e taxas de juros (``juros``)**: conjuntos de entidades
-  OData do Olinda. O catálogo é estático (um conjunto e um ano por entrada, do primeiro
-  ano com dados até o corrente) e a descoberta só confere o documento do serviço
-  (os conjuntos esperados existem, e os novos são avisados).
+- **Focus (``expectativas-*``) e taxas de juros (``juros-*``)**: conjuntos de entidades
+  OData do Olinda. Cada conjunto é um grupo, com o nome do dataset do lake e da pasta
+  do bruto (``expectativas-selic``); ``expectativas`` e ``juros`` são apelidos de grupo
+  que reúnem os conjuntos de cada serviço. O catálogo é estático (um conjunto e um ano
+  por entrada, do primeiro ano com dados até o corrente) e a descoberta só confere o
+  documento do serviço (os conjuntos esperados existem, e os novos são avisados).
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from .constants import (
     EXPECTATIVAS_DATASETS,
     EXPECTATIVAS_URL,
     JUROS_DATASETS,
+    OLINDA_ODATA_DATASETS,
     OLINDA_PAGE_SIZE,
     PIX_MUNICIPIO_URL_TEMPLATE,
     PIX_START,
@@ -55,6 +58,7 @@ __all__ = [
     "group_failures",
     "list_datasets",
     "parse_documentos",
+    "resolve_group",
 ]
 
 logger = logging.getLogger(__name__)
@@ -119,15 +123,15 @@ def _build_olinda_entries(
     return entries
 
 
-#: grupos de conjuntos de entidades OData (um arquivo por ano da chave de data).
-ODATA_GROUPS: dict[str, dict[str, Any]] = {
+#: serviços OData do Olinda que publicam os conjuntos de entidades. Cada conjunto é um
+#: grupo do catálogo (``OLINDA_ODATA_DATASETS``); o serviço só serve à conferência do
+#: documento na descoberta e ao apelido de grupo que reúne os seus conjuntos.
+ODATA_SERVICES: dict[str, dict[str, Any]] = {
     "expectativas": {
-        "name": "Focus — expectativas de mercado (Olinda Expectativas)",
         "datasets": EXPECTATIVAS_DATASETS,
         "service_url": EXPECTATIVAS_URL,
     },
     "juros": {
-        "name": "Taxas de juros por instituição (Olinda taxaJuros)",
         "datasets": JUROS_DATASETS,
         "service_url": TAXA_JUROS_URL,
         # mesmas linhas de ``ConsultaUnificada``, mas com ``codigoSegmento`` e
@@ -135,6 +139,8 @@ ODATA_GROUPS: dict[str, dict[str, Any]] = {
         "ignored": frozenset({"TaxasJurosDiariaPorInicioPeriodo"}),
     },
 }
+#: grupos de conjuntos de entidades OData (um arquivo por ano da chave de data).
+ODATA_GROUPS: tuple[str, ...] = tuple(OLINDA_ODATA_DATASETS)
 
 
 def _odata_entry(
@@ -142,7 +148,6 @@ def _odata_entry(
 ) -> DatasetEntry:
     """A entrada de um ano de um conjunto OData (``year=None``: dimensão)."""
     extra = {
-        "stable_name": True,
         "protocol": OLINDA_ODATA_PROTOCOL,
         "entity_set": spec.entity_set,
     }
@@ -188,18 +193,13 @@ def _odata_entry(
 def _build_odata_entries(
     group: str, *, today: dt.date | None = None
 ) -> list[DatasetEntry]:
-    """Um arquivo por conjunto e ano (do primeiro ano com dados ao corrente)."""
+    """Um arquivo por ano do conjunto (do primeiro ano com dados ao corrente)."""
     today = today or dt.date.today()
-    entries: list[DatasetEntry] = []
-    for spec in ODATA_GROUPS[group]["datasets"]:
-        if spec.key is None:
-            entries.append(_odata_entry(spec, None))
-            continue
-        assert spec.start_year is not None
-        entries.extend(
-            _odata_entry(spec, year) for year in range(spec.start_year, today.year + 1)
-        )
-    return entries
+    spec = OLINDA_ODATA_DATASETS[group]
+    if spec.key is None:
+        return [_odata_entry(spec, None)]
+    assert spec.start_year is not None
+    return [_odata_entry(spec, year) for year in range(spec.start_year, today.year + 1)]
 
 
 def _build_all_groups() -> dict[str, GroupInfo]:
@@ -218,8 +218,11 @@ def _build_all_groups() -> dict[str, GroupInfo]:
             name="COSIF — Balancetes e Balanços Patrimoniais", entries=[]
         ),
         **{
-            group: GroupInfo(name=meta["name"], entries=_build_odata_entries(group))
-            for group, meta in ODATA_GROUPS.items()
+            group: GroupInfo(
+                name=OLINDA_ODATA_DATASETS[group].name,
+                entries=_build_odata_entries(group),
+            )
+            for group in ODATA_GROUPS
         },
     }
 
@@ -230,22 +233,39 @@ GROUPS: dict[str, dict[str, Any]] = {
     grp: info.to_dict() for grp, info in _GROUPS_MAP.items()
 }
 
-GROUP_ALIASES: dict[str, str] = {
-    "padrao": "scr",
-    "credito": "scr",
-    "scr_data": "scr",
-    "estatistica_bancaria": "estban",
-    "bancos": "cosif",
-    "balancetes": "cosif",
-    "balancos": "cosif",
-    "pix": "pix_municipio_transacoes",
-    "pix_municipio": "pix_municipio_transacoes",
-    "scr_risco": "scr_sub_regiao",
-    "focus": "expectativas",
-    "expectativas_focus": "expectativas",
-    "taxas_juros": "juros",
-    "taxa_juros": "juros",
+_FOCUS = [d.dataset for d in EXPECTATIVAS_DATASETS]
+_JUROS = [d.dataset for d in JUROS_DATASETS]
+
+#: apelido de grupo -> grupos canônicos. ``expectativas`` e ``juros`` são os temas dos
+#: conjuntos do Focus e das taxas de juros (um grupo por conjunto, ``expectativas-*`` e
+#: ``juros-*``). Os apelidos de CLI não seguem a gramática dos ids: os antigos, com
+#: sublinhado, continuam valendo ao lado dos equivalentes com hífen.
+GROUP_ALIASES: dict[str, list[str]] = {
+    "padrao": ["scr"],
+    "credito": ["scr"],
+    "scr_data": ["scr"],
+    "estatistica_bancaria": ["estban"],
+    "bancos": ["cosif"],
+    "balancetes": ["cosif"],
+    "balancos": ["cosif"],
+    "pix": ["pix_municipio_transacoes"],
+    "pix_municipio": ["pix_municipio_transacoes"],
+    "scr_risco": ["scr_sub_regiao"],
+    "expectativas": _FOCUS,
+    "focus": _FOCUS,
+    "expectativas_focus": _FOCUS,
+    "expectativas-focus": _FOCUS,
+    "juros": _JUROS,
+    "taxas_juros": _JUROS,
+    "taxa_juros": _JUROS,
+    "taxas-juros": _JUROS,
+    "taxa-juros": _JUROS,
 }
+
+
+def resolve_group(group: str) -> list[str]:
+    """Os grupos canônicos de um nome de grupo ou apelido (``[]`` se desconhecido)."""
+    return list(GROUP_ALIASES.get(group) or ([group] if group in GROUPS else []))
 
 
 # --------------------------------------------------------------------------- #
@@ -395,29 +415,31 @@ def _discover_listing(
 def _check_odata_services(api: BcbMicrodadosClient, report: DiscoveryReport) -> None:
     """Confere o documento de cada serviço OData contra os conjuntos declarados.
 
-    Um conjunto declarado que o serviço não lista é falha do grupo (o catálogo
-    envelheceu); um que o serviço lista e o catálogo não declara vai a
+    Um conjunto declarado que o serviço não lista é falha do grupo do conjunto (o
+    catálogo envelheceu); um que o serviço lista e o catálogo não declara vai a
     ``odata_novos``. Documento que não responde só marca ``odata_inconclusive``: o
     catálogo é estático e o ``sync`` não depende dele.
     """
-    for group, meta in ODATA_GROUPS.items():
+    for servico, meta in ODATA_SERVICES.items():
         try:
             published = api.list_entity_sets(meta["service_url"])
         except Exception as exc:
-            logger.warning("BCB: documento do serviço %s falhou: %s", group, exc)
-            report.odata_inconclusive.append(group)
+            logger.warning("BCB: documento do serviço %s falhou: %s", servico, exc)
+            report.odata_inconclusive.append(servico)
             continue
-        declared = {d.entity_set for d in meta["datasets"]}
+        declared = {d.entity_set: d.dataset for d in meta["datasets"]}
         ignored = meta.get("ignored", frozenset())
-        for missing in sorted(declared - published):
+        for missing in sorted(set(declared) - published):
             report.fail(
-                group,
-                f"{group}/{missing}",
+                declared[missing],
+                f"{servico}/{missing}",
                 "conjunto de entidades ausente do documento do serviço",
             )
-        for novo in sorted(published - declared - ignored):
-            logger.warning("BCB: %s publica o conjunto %s, não declarado", group, novo)
-            report.odata_novos.append(f"{group}/{novo}")
+        for novo in sorted(published - set(declared) - ignored):
+            logger.warning(
+                "BCB: %s publica o conjunto %s, não declarado", servico, novo
+            )
+            report.odata_novos.append(f"{servico}/{novo}")
 
 
 def discover(
@@ -606,15 +628,16 @@ def group_failures(group: str) -> list[str]:
     desligada (``BCB_DISCOVER=0``) o grupo pedido não tem catálogo, e isso é
     falha, não "nada a baixar".
     """
-    canon = GROUP_ALIASES.get(group, group)
-    if _REPORT is not None:
-        return _REPORT.group_failures(canon)
-    if canon in _GRUPOS_SO_POR_DESCOBERTA and not _discovery_enabled():
-        return [
-            f"{canon}: descoberta desligada (BCB_DISCOVER), "
-            "o grupo não tem catálogo estático"
-        ]
-    return []
+    falhas: list[str] = []
+    for canon in resolve_group(group):
+        if _REPORT is not None:
+            falhas.extend(_REPORT.group_failures(canon))
+        elif canon in _GRUPOS_SO_POR_DESCOBERTA and not _discovery_enabled():
+            falhas.append(
+                f"{canon}: descoberta desligada (BCB_DISCOVER), "
+                "o grupo não tem catálogo estático"
+            )
+    return falhas
 
 
 def _group_entries(group: str) -> list[dict[str, Any]]:
@@ -638,7 +661,10 @@ def list_datasets(group: str | None = None) -> list[dict[str, Any]]:
             entries.extend(_group_entries(g))
         return entries
 
-    canon = GROUP_ALIASES.get(group, group)
-    if canon not in GROUPS:
+    canons = resolve_group(group)
+    if not canons:
         raise ValueError(f"Grupo desconhecido: {group!r}")
-    return _group_entries(canon)
+    entries = []
+    for canon in canons:
+        entries.extend(_group_entries(canon))
+    return entries

@@ -1,4 +1,4 @@
-"""``sync``/``check`` dos grupos ``expectativas`` e ``juros`` pelo plugin do host."""
+"""``sync``/``check`` dos conjuntos do Focus e dos juros pelo plugin do host."""
 
 from __future__ import annotations
 
@@ -29,10 +29,10 @@ def _linhas(nome: str) -> list[dict[str, Any]]:
 def _juros_fake() -> FakeOlinda:
     return FakeOlinda(
         {
-            "TaxasJurosMensalPorMes": _linhas("juros_mensal_2026.json"),
-            "ConsultaUnificada": _linhas("juros_diaria_2026.json"),
-            "ParametrosConsulta": _linhas("juros_parametros_consulta.json"),
-            "ConsultaDatas": _linhas("juros_consulta_datas.json"),
+            "TaxasJurosMensalPorMes": _linhas("juros-mensal_2026.json"),
+            "ConsultaUnificada": _linhas("juros-diaria_2026.json"),
+            "ParametrosConsulta": _linhas("juros-parametros-consulta.json"),
+            "ConsultaDatas": _linhas("juros-consulta-datas.json"),
         }
     )
 
@@ -73,10 +73,12 @@ def test_cliente_do_app_leva_a_politica_do_olinda() -> None:
 def test_check_nao_faz_requisicao_e_diz_o_que_baixar(
     servidor: FakeOlinda, tmp_path: Path
 ) -> None:
-    entrada = _entrada("juros", "juros_diaria_2026")
+    entrada = _entrada("juros", "juros-diaria_2026")
     item = fetcher.check_entry(entrada, tmp_path)
     assert (item.action, item.reason) == ("download", "not-present")
-    assert item.local_path == str(tmp_path / "juros" / "juros_diaria_2026.json")
+    assert item.local_path == str(
+        tmp_path / "juros-diaria" / "juros-diaria_2026@20261207.json"
+    )
     assert item.remote_etag is None and not item.local_exists
     assert servidor.urls == []  # sem HEAD (a fonte dá 403) e sem GET
 
@@ -89,14 +91,14 @@ def test_check_nao_faz_requisicao_e_diz_o_que_baixar(
 def test_check_de_ano_fechado_e_janela_de_rebaixa(
     servidor: FakeOlinda, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entrada = _entrada("juros", "juros_diaria_2025")
-    caminho = tmp_path / "juros" / "juros_diaria_2025.json"
+    entrada = _entrada("juros", "juros-diaria_2025")
     monkeypatch.setattr(fetcher, "hoje", lambda: dt.date(2026, 1, 3))
     servidor.conjuntos["ConsultaUnificada"] = [
         {**r, "InicioPeriodo": r["InicioPeriodo"].replace("2026", "2025")}
-        for r in _linhas("juros_diaria_2026.json")
+        for r in _linhas("juros-diaria_2026.json")
     ]
-    fetcher.download_entry(entrada, tmp_path)
+    caminho = fetcher.download_entry(entrada, tmp_path)
+    assert caminho == tmp_path / "juros-diaria" / "juros-diaria_2025@20260103.json"
     assert caminho.exists()
     monkeypatch.setattr(fetcher, "hoje", lambda: dt.date(2026, 1, 5))
     assert fetcher.check_entry(entrada, tmp_path).reason == "janela-de-rebaixa"
@@ -111,16 +113,16 @@ def test_check_de_ano_fechado_e_janela_de_rebaixa(
 def test_download_entry_dry_run_so_calcula_o_caminho(
     servidor: FakeOlinda, tmp_path: Path
 ) -> None:
-    entrada = _entrada("juros", "juros_mensal_2026")
+    entrada = _entrada("juros", "juros-mensal_2026")
     caminho = fetcher.download_entry(entrada, tmp_path, dry_run=True)
-    assert caminho == tmp_path / "juros" / "juros_mensal_2026.json"
+    assert caminho == tmp_path / "juros-mensal" / "juros-mensal_2026@20261207.json"
     assert not caminho.exists() and servidor.urls == []
 
 
 def test_download_entry_grava_e_o_motivo_de_pulo_so_vale_sem_mudanca(
     servidor: FakeOlinda, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entrada = _entrada("juros", "juros_mensal_2026")
+    entrada = _entrada("juros", "juros-mensal_2026")
     caminho = fetcher.download_entry(entrada, tmp_path)
     assert len(read_rows(caminho)) == 38
     assert fetcher.download_skip_reason(entrada, caminho) is None  # baixou
@@ -137,7 +139,7 @@ def test_download_entry_grava_e_o_motivo_de_pulo_so_vale_sem_mudanca(
 def test_ano_sem_dados_vira_pulo_e_nao_erro(
     servidor: FakeOlinda, tmp_path: Path
 ) -> None:
-    entrada = _entrada("juros", "juros_mensal_2013")
+    entrada = _entrada("juros", "juros-mensal_2013")
     caminho = fetcher.download_entry(entrada, tmp_path)
     assert not caminho.exists()
     assert fetcher.download_skip_reason(entrada, caminho) == "sem-linhas"
@@ -153,13 +155,15 @@ def test_cli_sync_do_grupo_juros_grava_um_arquivo_por_conjunto_e_ano(
     )
     assert resultado.exit_code == 0, resultado.output
     arquivos = sorted(
-        p.name for p in (saida / "juros").glob("*.json") if "manifest" not in p.name
+        p.relative_to(saida).as_posix()
+        for p in saida.rglob("*.json")
+        if "manifest" not in p.name
     )
     assert arquivos == [
-        "juros_consulta_datas.json",
-        "juros_diaria_2026.json",
-        "juros_mensal_2026.json",
-        "juros_parametros_consulta.json",
+        "juros-consulta-datas/juros-consulta-datas@20261207.json",
+        "juros-diaria/juros-diaria_2026@20261207.json",
+        "juros-mensal/juros-mensal_2026@20261207.json",
+        "juros-parametros-consulta/juros-parametros-consulta@20261207.json",
     ]
     assert servidor.skips == 0
     assert not any(u for u in servidor.urls if "+" in u.split("?")[-1])
@@ -188,6 +192,36 @@ def test_cli_segunda_execucao_nao_consulta_nada(
     com_arquivo = [i for i in itens if i["local_exists"]]
     assert {i["action"] for i in com_arquivo} == {"skip-up-to-date"}
     assert len(servidor.urls) == pedidos  # o check não fez requisição nenhuma
+
+
+def test_mudanca_grava_versao_nova_e_guarda_a_anterior(
+    servidor: FakeOlinda, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entrada = _entrada("juros-mensal", "juros-mensal_2026")
+    primeira = fetcher.download_entry(entrada, tmp_path)
+    assert primeira.name == "juros-mensal_2026@20261207.json"
+
+    # dia seguinte, a fonte revisou uma linha: versão nova com o carimbo do dia
+    monkeypatch.setattr(fetcher, "hoje", lambda: HOJE + dt.timedelta(days=1))
+    linhas = _linhas("juros-mensal_2026.json")
+    linhas[0] = {**linhas[0], "TaxaJurosAoMes": 99.0}
+    servidor.conjuntos["TaxasJurosMensalPorMes"] = linhas
+    segunda = fetcher.download_entry(entrada, tmp_path)
+    assert segunda.name == "juros-mensal_2026@20261208.json"
+    assert primeira.exists() and segunda.exists()  # a versão antiga é acervo
+    assert fetcher.download_skip_reason(entrada, segunda) is None
+
+    # dia seguinte sem mudança: nenhum arquivo novo, o vigente é o de ontem
+    monkeypatch.setattr(fetcher, "hoje", lambda: HOJE + dt.timedelta(days=2))
+    item = fetcher.check_entry(entrada, tmp_path)
+    assert item.local_path == str(segunda)
+    vigente = fetcher.download_entry(entrada, tmp_path)
+    assert vigente == segunda
+    assert fetcher.download_skip_reason(entrada, vigente) == "sem-mudanca"
+    arquivos = sorted(
+        p.name for p in segunda.parent.glob("*.json") if "manifest" not in p.name
+    )
+    assert arquivos == [primeira.name, segunda.name]
 
 
 def test_novos_grupos_nao_mexem_nos_antigos() -> None:

@@ -16,11 +16,16 @@ from quantilica.core.http import HttpClient
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
 
-from .catalog import GROUP_ALIASES, GROUPS, group_failures, list_datasets
+from .catalog import GROUP_ALIASES, GROUPS, group_failures, list_datasets, resolve_group
 from .client import bcb_client, olinda_page_fetcher
 from .constants import OLINDA_ODATA_DATASETS
 from .geracao import manter_geracao_vigente, versao_vigente_anterior
-from .odata_sync import OLINDA_ODATA_PROTOCOL, is_frozen, sync_olinda_entry
+from .odata_sync import (
+    OLINDA_ODATA_PROTOCOL,
+    is_frozen,
+    latest_version,
+    sync_olinda_entry,
+)
 from .storage import DataRepository
 
 logger = logging.getLogger(__name__)
@@ -40,9 +45,7 @@ def _is_odata(entry: dict[str, Any]) -> bool:
     return (entry.get("extra") or {}).get("protocol") == OLINDA_ODATA_PROTOCOL
 
 
-resolve_groups = make_resolve_groups(
-    GROUPS, {alias: [canon] for alias, canon in GROUP_ALIASES.items()}
-)
+resolve_groups = make_resolve_groups(GROUPS, GROUP_ALIASES)
 
 
 def path_builder(
@@ -78,14 +81,14 @@ class BcbMicrodadosApp(FetcherApp):
     def listar_grupo(self, group: str) -> list[dict[str, Any]]:
         """``list_datasets`` que anota as falhas de descoberta do grupo pedido."""
         entries = list_datasets(group)
-        falhas = group_failures(group)
-        canon = GROUP_ALIASES.get(group, group)
-        if falhas:
-            self._falhas_descoberta[canon] = falhas
-            for falha in falhas:
-                logger.error("BCB: descoberta do grupo %s falhou: %s", canon, falha)
-        else:
-            self._falhas_descoberta.pop(canon, None)
+        for canon in resolve_group(group) or [group]:
+            falhas = group_failures(canon)
+            if falhas:
+                self._falhas_descoberta[canon] = falhas
+                for falha in falhas:
+                    logger.error("BCB: descoberta do grupo %s falhou: %s", canon, falha)
+            else:
+                self._falhas_descoberta.pop(canon, None)
         return entries
 
     def check_datasets(
@@ -138,7 +141,9 @@ class BcbMicrodadosApp(FetcherApp):
 
     def _check_odata(self, entry: dict[str, Any], output_dir: Path) -> CheckPlanItem:
         spec = OLINDA_ODATA_DATASETS[str(entry["base_id"])]
-        local = self.path_builder(output_dir, entry, None)
+        novo = self.path_builder(output_dir, entry, self.hoje())
+        # o vigente é a versão mais recente (outro carimbo); sem nenhuma, a de hoje
+        local = latest_version(novo) or novo
         motivo = is_frozen(spec, entry.get("year"), local, self.hoje())
         if motivo is not None:
             action, reason = "skip-up-to-date", MOTIVOS_ODATA.get(motivo, motivo)
@@ -176,7 +181,7 @@ class BcbMicrodadosApp(FetcherApp):
                 entry, output_dir, dry_run=dry_run, progress=progress, force=force
             )
         spec = OLINDA_ODATA_DATASETS[str(entry["base_id"])]
-        path = self.path_builder(output_dir, entry, None)
+        path = self.path_builder(output_dir, entry, self.hoje())
         if dry_run:
             return path
         client = cast(HttpClient, self.client)  # o Olinda é HTTP
@@ -185,6 +190,7 @@ class BcbMicrodadosApp(FetcherApp):
             spec,
             entry.get("year"),
             path,
+            previous=latest_version(path),
             today=self.hoje(),
             force=force,
             source_id=self.source_id,
@@ -194,8 +200,8 @@ class BcbMicrodadosApp(FetcherApp):
         motivo = MOTIVOS_ODATA.get(outcome.status)
         if motivo is not None:
             with self._descartados_lock:
-                self._odata_pulados[path] = motivo
-        return path
+                self._odata_pulados[outcome.path] = motivo
+        return outcome.path
 
     def download_datasets(
         self,

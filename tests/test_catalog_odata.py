@@ -1,4 +1,4 @@
-"""Catálogo e descoberta dos grupos ``expectativas`` (Focus) e ``juros``."""
+"""Catálogo e descoberta dos 17 grupos do Focus (``expectativas-*``) e dos juros."""
 
 from __future__ import annotations
 
@@ -23,25 +23,25 @@ FIX = Path(__file__).parent / "fixtures" / "olinda"
 ANO = dt.date.today().year
 #: primeiro ano com dados de cada conjunto com data (sondado na fonte em 12/2026).
 PRIMEIRO_ANO = {
-    "expectativas_mensais": 2000,
-    "expectativas_anuais": 1999,
-    "expectativas_top5_mensais": 2001,
-    "expectativas_top5_anuais": 2001,
-    "expectativas_trimestrais": 2001,
-    "expectativas_top5_selic": 2004,
-    "expectativas_inflacao_12_meses": 2001,
-    "expectativas_selic": 2004,
-    "expectativas_top5_trimestrais": 2021,
-    "expectativas_top5_inflacao_12_meses": 2001,
-    "expectativas_inflacao_24_meses": 2021,
-    "expectativas_top5_inflacao_24_meses": 2021,
-    "juros_mensal": 2012,
-    "juros_diaria": 2012,
+    "expectativas-mensais": 2000,
+    "expectativas-anuais": 1999,
+    "expectativas-top5-mensais": 2001,
+    "expectativas-top5-anuais": 2001,
+    "expectativas-trimestrais": 2001,
+    "expectativas-top5-selic": 2004,
+    "expectativas-inflacao-12-meses": 2001,
+    "expectativas-selic": 2004,
+    "expectativas-top5-trimestrais": 2021,
+    "expectativas-top5-inflacao-12-meses": 2001,
+    "expectativas-inflacao-24-meses": 2021,
+    "expectativas-top5-inflacao-24-meses": 2021,
+    "juros-mensal": 2012,
+    "juros-diaria": 2012,
 }
 DIMENSOES = {
-    "expectativas_datas_referencia",
-    "juros_parametros_consulta",
-    "juros_consulta_datas",
+    "expectativas-datas-referencia",
+    "juros-parametros-consulta",
+    "juros-consulta-datas",
 }
 
 
@@ -72,14 +72,39 @@ def test_os_treze_conjuntos_do_focus_e_os_quatro_dos_juros() -> None:
     }
 
 
-def test_grupos_entram_no_catalogo_com_apelidos() -> None:
-    assert {"expectativas", "juros"} <= set(catalog.GROUPS)
-    assert catalog.list_datasets("focus") == catalog.list_datasets("expectativas")
-    assert catalog.list_datasets("taxas_juros") == catalog.list_datasets("juros")
+def _focus() -> list[dict]:
+    return [e for d in EXPECTATIVAS_DATASETS for e in catalog.list_datasets(d.dataset)]
+
+
+def _juros() -> list[dict]:
+    return [e for d in JUROS_DATASETS for e in catalog.list_datasets(d.dataset)]
+
+
+def test_cada_conjunto_e_um_grupo_e_o_tema_e_apelido() -> None:
+    assert set(OLINDA_ODATA_DATASETS) <= set(catalog.GROUPS)
+    # ``expectativas`` e ``juros`` já não são grupos: são apelidos dos 13 e dos 4
+    assert not {"expectativas", "juros"} & set(catalog.GROUPS)
+    assert catalog.GROUP_ALIASES["expectativas"] == [
+        d.dataset for d in EXPECTATIVAS_DATASETS
+    ]
+    assert catalog.GROUP_ALIASES["juros"] == [d.dataset for d in JUROS_DATASETS]
+    for apelido in (
+        "expectativas",
+        "focus",
+        "expectativas_focus",
+        "expectativas-focus",
+    ):
+        assert catalog.list_datasets(apelido) == _focus(), apelido
+    for apelido in ("juros", "taxas_juros", "taxa_juros", "taxas-juros", "taxa-juros"):
+        assert catalog.list_datasets(apelido) == _juros(), apelido
+    assert catalog.resolve_group("juros-mensal") == ["juros-mensal"]
+    assert catalog.resolve_group("nao-existe") == []
+    with pytest.raises(ValueError, match="desconhecido"):
+        catalog.list_datasets("nao-existe")
 
 
 def test_uma_entrada_por_conjunto_e_ano_do_primeiro_ao_corrente() -> None:
-    entradas = catalog.list_datasets("expectativas") + catalog.list_datasets("juros")
+    entradas = _focus() + _juros()
     por_base: dict[str, list[dict]] = {}
     for e in entradas:
         por_base.setdefault(e["base_id"], []).append(e)
@@ -97,19 +122,20 @@ def test_uma_entrada_por_conjunto_e_ano_do_primeiro_ao_corrente() -> None:
 def test_entrada_traz_a_consulta_da_primeira_pagina() -> None:
     (e,) = [
         e
-        for e in catalog.list_datasets("expectativas")
-        if e["id"] == "expectativas_selic_2026"
+        for e in catalog.list_datasets("expectativas-selic")
+        if e["id"] == "expectativas-selic_2026"
     ]
     assert e["url"] == (
         "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/"
         "ExpectativasMercadoSelic?$filter=Data%20ge%20'2026-01-01'%20and%20Data%20le%20"
         "'2026-12-31'&$orderby=Data,Indicador,Reuniao,baseCalculo&$top=20000&$format=json"
     )
-    assert e["ext"] == "json" and e["group"] == "expectativas"
-    assert e["extra"]["stable_name"] and e["extra"]["protocol"] == "olinda-odata"
-    (m,) = [e for e in catalog.list_datasets("juros") if e["id"] == "juros_mensal_2026"]
+    assert e["ext"] == "json" and e["group"] == e["base_id"] == "expectativas-selic"
+    assert e["extra"]["protocol"] == "olinda-odata"
+    assert "stable_name" not in e["extra"]  # o nome leva o carimbo da coleta
+    (m,) = [e for e in _juros() if e["id"] == "juros-mensal_2026"]
     assert "$filter=anoMes%20ge%20'2026-01'%20and%20anoMes%20le%20'2026-12'" in m["url"]
-    (d,) = [e for e in catalog.list_datasets("juros") if e["id"] == "juros_diaria_2026"]
+    (d,) = [e for e in _juros() if e["id"] == "juros-diaria_2026"]
     assert "ConsultaUnificada?" in d["url"]
     assert (
         "InicioPeriodo,FimPeriodo,codigoSegmento,codigoModalidade,Posicao" in d["url"]
@@ -117,18 +143,31 @@ def test_entrada_traz_a_consulta_da_primeira_pagina() -> None:
 
 
 def test_urls_sem_espaco_nem_mais_nem_conjunto_de_entidades_invalido() -> None:
-    for e in catalog.list_datasets("expectativas") + catalog.list_datasets("juros"):
+    for e in _focus() + _juros():
         assert "+" not in e["url"] and " " not in e["url"] and "/_" not in e["url"]
         assert e["url"].startswith("https://olinda.bcb.gov.br/olinda/servico/")
 
 
-def test_caminho_do_bruto_e_estavel_e_sem_carimbo(tmp_path: Path) -> None:
+def test_caminho_do_bruto_e_a_pasta_do_dataset_com_carimbo(tmp_path: Path) -> None:
     repo = DataRepository(tmp_path)
-    entradas = {e["id"]: e for e in catalog.list_datasets("expectativas")}
-    caminho = repo.path_for_entry(entradas["expectativas_top5_selic_2026"])
-    assert caminho == tmp_path / "expectativas" / "expectativas_top5_selic_2026.json"
-    dim = repo.path_for_entry(entradas["expectativas_datas_referencia"])
-    assert dim == tmp_path / "expectativas" / "expectativas_datas_referencia.json"
+    dia = dt.date(2026, 12, 9)
+    entradas = {e["id"]: e for e in _focus()}
+    caminho = repo.path_for_entry(
+        entradas["expectativas-top5-selic_2026"], last_modified=dia
+    )
+    assert caminho == (
+        tmp_path
+        / "expectativas-top5-selic"
+        / "expectativas-top5-selic_2026@20261209.json"
+    )
+    dim = repo.path_for_entry(
+        entradas["expectativas-datas-referencia"], last_modified=dia
+    )
+    assert dim == (
+        tmp_path
+        / "expectativas-datas-referencia"
+        / "expectativas-datas-referencia@20261209.json"
+    )
     # os grupos antigos seguem como eram
     pix = catalog.list_datasets("pix")[0]
     assert repo.path_for_entry(pix).name == "pix_municipio_transacoes_2020-11.json"
@@ -155,7 +194,7 @@ def _fake_servicos(*, sem: str | None = None, extra: str | None = None) -> FakeO
 
 def _falhas(rep: catalog.DiscoveryReport) -> list[tuple[str, str, str]]:
     """Falhas dos dois grupos novos (o servidor falso não serve o site do BCB)."""
-    return [f for f in rep.failures if f[0] in ("expectativas", "juros")]
+    return [f for f in rep.failures if f[0] in OLINDA_ODATA_DATASETS]
 
 
 def _api(fake: FakeOlinda) -> BcbMicrodadosClient:
@@ -170,20 +209,25 @@ def test_descoberta_nao_consulta_os_servicos_por_padrao() -> None:
 
 def test_documento_do_servico_conferido_sem_falha_nem_aviso() -> None:
     rep = catalog.discover(_api(_fake_servicos()), scr=False, odata_services=True)
-    assert rep.group_failures("expectativas") == []
-    assert rep.group_failures("juros") == []
+    assert _falhas(rep) == []
     assert rep.odata_novos == [] and rep.odata_inconclusive == []
-    assert len(rep.entries["expectativas"]) == len(
-        catalog.list_datasets("expectativas")
+    assert len(rep.entries["expectativas-selic"]) == len(
+        catalog.list_datasets("expectativas-selic")
     )
 
 
-def test_conjunto_declarado_que_sumiu_do_servico_e_falha_do_grupo() -> None:
+def test_conjunto_declarado_que_sumiu_do_servico_e_falha_do_grupo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake = _fake_servicos(sem="ExpectativasMercadoSelic")
     rep = catalog.discover(_api(fake), scr=False, odata_services=True)
-    (falha,) = rep.group_failures("expectativas")
+    (falha,) = rep.group_failures("expectativas-selic")
     assert "expectativas/ExpectativasMercadoSelic" in falha and "ausente" in falha
-    assert rep.group_failures("juros") == []
+    assert [f[0] for f in _falhas(rep)] == ["expectativas-selic"]
+    # o apelido do tema reúne as falhas dos seus conjuntos
+    monkeypatch.setattr(catalog, "_REPORT", rep)
+    assert catalog.group_failures("focus") == [falha]
+    assert catalog.group_failures("juros") == []
 
 
 def test_conjunto_novo_no_servico_so_avisa() -> None:
@@ -203,7 +247,7 @@ def test_documento_fora_do_ar_nao_derruba_o_catalogo_estatico() -> None:
     rep = catalog.discover(_api(Fora()), scr=False, odata_services=True)
     assert sorted(rep.odata_inconclusive) == ["expectativas", "juros"]
     assert _falhas(rep) == []
-    assert rep.entries["expectativas"] and rep.entries["juros"]
+    assert rep.entries["expectativas-selic"] and rep.entries["juros-mensal"]
 
 
 def test_group_failures_dos_novos_grupos_sem_descoberta_e_vazio(

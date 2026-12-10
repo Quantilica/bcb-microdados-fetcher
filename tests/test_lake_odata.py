@@ -21,7 +21,11 @@ from bcb_microdados_fetcher.lake import (
     _snake,
     converter,
 )
-from bcb_microdados_fetcher.odata_sync import serialize_rows, sync_olinda_entry
+from bcb_microdados_fetcher.odata_sync import (
+    latest_version,
+    serialize_rows,
+    sync_olinda_entry,
+)
 
 from .olinda_fake import FakeOlinda, cliente
 
@@ -29,15 +33,15 @@ FIX = Path(__file__).parent / "fixtures" / "olinda"
 
 #: dataset -> fixture gravada da fonte, e o ano das linhas
 FONTES = {
-    "expectativas_selic": ("focus_selic_2026.json", 2026),
-    "expectativas_top5_selic": ("focus_top5_selic_2026.json", 2026),
-    "expectativas_mensais": ("focus_mensais_2026.json", 2026),
-    "expectativas_anuais": ("focus_anuais_2026.json", 2026),
-    "expectativas_datas_referencia": ("focus_datas_referencia.json", None),
-    "juros_diaria": ("juros_diaria_2026.json", 2026),
-    "juros_mensal": ("juros_mensal_2026.json", 2026),
-    "juros_parametros_consulta": ("juros_parametros_consulta.json", None),
-    "juros_consulta_datas": ("juros_consulta_datas.json", None),
+    "expectativas-selic": ("focus_selic_2026.json", 2026),
+    "expectativas-top5-selic": ("focus_top5_selic_2026.json", 2026),
+    "expectativas-mensais": ("focus_mensais_2026.json", 2026),
+    "expectativas-anuais": ("focus_anuais_2026.json", 2026),
+    "expectativas-datas-referencia": ("focus_datas_referencia.json", None),
+    "juros-diaria": ("juros-diaria_2026.json", 2026),
+    "juros-mensal": ("juros-mensal_2026.json", 2026),
+    "juros-parametros-consulta": ("juros-parametros-consulta.json", None),
+    "juros-consulta-datas": ("juros-consulta-datas.json", None),
 }
 
 
@@ -45,12 +49,24 @@ def _linhas(nome: str) -> list[dict[str, Any]]:
     return json.loads((FIX / nome).read_text(encoding="utf-8"))["value"]
 
 
+CARIMBO = "20261207"
+
+
+def _nome(dataset: str, ano: int | None, carimbo: str = CARIMBO) -> str:
+    """``<pasta>_<ano>@<carimbo>.json``, ou ``<pasta>@<carimbo>.json`` na dimensão."""
+    base = dataset if ano is None else f"{dataset}_{ano}"
+    return f"{base}@{carimbo}.json"
+
+
 def _bruto(
-    raiz: Path, dataset: str, linhas: list[dict[str, Any]], ano: int | None
+    raiz: Path,
+    dataset: str,
+    linhas: list[dict[str, Any]],
+    ano: int | None,
+    carimbo: str = CARIMBO,
 ) -> Path:
     spec = DATASETS[dataset]
-    nome = dataset if ano is None else f"{dataset}_{ano}"
-    caminho = raiz / spec.group / f"{nome}.json"
+    caminho = raiz / spec.group / _nome(dataset, ano, carimbo)
     caminho.parent.mkdir(parents=True, exist_ok=True)
     caminho.write_bytes(serialize_rows(spec, linhas))
     return caminho
@@ -110,7 +126,7 @@ def test_nulos_e_valores_da_fonte_chegam_intactos(raw: Path, tmp_path: Path) -> 
     converter.convert(raw, lake)
     selic = _linhas("focus_selic_2026.json")
     df = pl.read_parquet(
-        next(_dataset_dir(lake, "expectativas_selic").rglob("*.parquet"))
+        next(_dataset_dir(lake, "expectativas-selic").rglob("*.parquet"))
     )
     chave = ["data", "reuniao", "base_calculo"]
     esperado = {(r["Data"], r["Reuniao"], r["baseCalculo"]): r for r in selic}
@@ -134,22 +150,22 @@ def test_tipos(raw: Path, tmp_path: Path) -> None:
             pl.read_parquet(next(_dataset_dir(lake, dataset).rglob("*.parquet"))).schema
         )
 
-    selic = esquema("expectativas_selic")
+    selic = esquema("expectativas-selic")
     assert selic["data"] == pl.Date and selic["media"] == pl.Float64
     assert (
         selic["numero_respondentes"] == pl.Int64 and selic["base_calculo"] == pl.Int64
     )
     assert selic["reuniao"] == pl.String and selic["indicador"] == pl.String
     # o Top 5 da Selic tem colunas em minúsculas e o coeficiente de variação
-    assert esquema("expectativas_top5_selic")["coeficiente_variacao"] == pl.Float64
-    assert esquema("expectativas_anuais")["data_referencia"] == pl.String  # "11/2028"
-    diaria = esquema("juros_diaria")
+    assert esquema("expectativas-top5-selic")["coeficiente_variacao"] == pl.Float64
+    assert esquema("expectativas-anuais")["data_referencia"] == pl.String  # "11/2028"
+    diaria = esquema("juros-diaria")
     assert diaria["inicio_periodo"] == pl.Date and diaria["fim_periodo"] == pl.Date
     assert diaria["codigo_segmento"] == pl.String  # código com zeros à esquerda é texto
     assert diaria["cnpj8"] == pl.String and diaria["posicao"] == pl.Int64
     assert diaria["taxa_juros_ao_mes"] == pl.Float64
-    assert esquema("juros_mensal")["ano_mes"] == pl.String
-    dim = esquema("expectativas_datas_referencia")
+    assert esquema("juros-mensal")["ano_mes"] == pl.String
+    dim = esquema("expectativas-datas-referencia")
     assert dim["data_referencia1"] == pl.Date
 
 
@@ -158,7 +174,7 @@ def test_juros_diaria_traz_os_codigos_que_a_outra_consulta_devolve_nulos(
 ) -> None:
     lake = tmp_path / "lake"
     converter.convert(raw, lake)
-    df = pl.read_parquet(next(_dataset_dir(lake, "juros_diaria").rglob("*.parquet")))
+    df = pl.read_parquet(next(_dataset_dir(lake, "juros-diaria").rglob("*.parquet")))
     assert df["codigo_segmento"].null_count() == 0
     assert df["codigo_modalidade"].null_count() == 0
 
@@ -173,11 +189,11 @@ def test_segunda_conversao_pula_tudo_e_so_o_que_mudou_reconverte(
 
     selic = _linhas("focus_selic_2026.json")
     selic[0]["Mediana"] = 1.0
-    _bruto(raw, "expectativas_selic", selic, 2026)
+    _bruto(raw, "expectativas-selic", selic, 2026)
     depois = converter.convert(raw, lake)
     assert (depois.converted, depois.skipped) == (1, len(FONTES) - 1)
     df = pl.read_parquet(
-        next(_dataset_dir(lake, "expectativas_selic").rglob("*.parquet"))
+        next(_dataset_dir(lake, "expectativas-selic").rglob("*.parquet"))
     )
     assert df.height == len(selic) and 1.0 in df["mediana"].to_list()
 
@@ -191,10 +207,10 @@ def test_ano_novo_e_uma_particao_nova_e_a_antiga_fica(
         {**r, "Data": r["Data"].replace("2026", "2025")}
         for r in _linhas("focus_selic_2026.json")
     ]
-    _bruto(raw, "expectativas_selic", de_2025, 2025)
+    _bruto(raw, "expectativas-selic", de_2025, 2025)
     res = converter.convert(raw, lake)
     assert res.converted == 1 and res.errors == []
-    diretorio = _dataset_dir(lake, "expectativas_selic")
+    diretorio = _dataset_dir(lake, "expectativas-selic")
     assert sorted(p.name for p in diretorio.glob("ano=*")) == ["ano=2025", "ano=2026"]
     assert check_dataset(diretorio) == []
     df = pl.scan_parquet(
@@ -208,48 +224,51 @@ def test_arquivo_com_linha_de_outro_ano_e_erro_e_nao_grava(tmp_path: Path) -> No
     raiz = tmp_path / "raw"
     linhas = _linhas("focus_selic_2026.json")
     linhas[5]["Data"] = "2025-12-30"
-    _bruto(raiz, "expectativas_selic", linhas, 2026)
+    _bruto(raiz, "expectativas-selic", linhas, 2026)
     res = converter.convert(raiz, tmp_path / "lake")
     assert res.converted == 0 and len(res.errors) == 1
-    assert "expectativas_selic_2026.json" in res.errors[0] and "2025" in res.errors[0]
+    assert "expectativas-selic_2026@" in res.errors[0] and "2025" in res.errors[0]
     assert not list((tmp_path / "lake").rglob("*.parquet"))
 
 
 def test_arquivo_vazio_e_erro(tmp_path: Path) -> None:
-    raiz = tmp_path / "raw" / "expectativas"
+    raiz = tmp_path / "raw" / "expectativas-selic"
     raiz.mkdir(parents=True)
-    (raiz / "expectativas_selic_2026.json").write_text('{"value":[]}')
+    (raiz / _nome("expectativas-selic", 2026)).write_text('{"value":[]}')
     res = converter.convert(tmp_path / "raw", tmp_path / "lake")
     assert res.converted == 0 and "sem linhas" in res.errors[0]
 
 
 def test_so_os_datasets_pedidos(raw: Path, tmp_path: Path) -> None:
     lake = tmp_path / "lake"
-    res = converter.convert(raw, lake, datasets=["juros_mensal"])
+    res = converter.convert(raw, lake, datasets=["juros-mensal"])
     assert res.converted == 1
-    assert [p.name for p in (lake / "bcb-microdados").iterdir()] == ["juros_mensal"]
+    assert [p.name for p in (lake / "bcb-microdados").iterdir()] == ["juros-mensal"]
 
 
 def test_force_reconverte(raw: Path, tmp_path: Path) -> None:
     lake = tmp_path / "lake"
-    converter.convert(raw, lake, datasets=["juros_mensal"])
-    res = converter.convert(raw, lake, datasets=["juros_mensal"], force=True)
+    converter.convert(raw, lake, datasets=["juros-mensal"])
+    res = converter.convert(raw, lake, datasets=["juros-mensal"], force=True)
     assert res.converted == 1 and res.skipped == 0
 
 
 def test_nome_fora_do_padrao_e_ignorado_sem_erro(raw: Path, tmp_path: Path) -> None:
-    (raw / "expectativas" / "anotacao.json").write_text("{}")
-    (raw / "expectativas" / "expectativas_inexistente_2026.json").write_text("{}")
+    pasta = raw / "expectativas-selic"
+    (pasta / "anotacao.json").write_text("{}")
+    # outro conjunto, ou outro ano que não o do nome da pasta, não vale
+    (pasta / _nome("expectativas-mensais", 2026)).write_text("{}")
+    (pasta / "expectativas-selic_ano@20261207.json").write_text("{}")
     res = converter.convert(raw, tmp_path / "lake")
     assert res.errors == [] and res.converted == len(FONTES)
 
 
 def test_o_ano_do_nome_vale_so_para_conjunto_com_data(tmp_path: Path) -> None:
-    raiz = tmp_path / "raw" / "juros"
+    raiz = tmp_path / "raw" / "juros-parametros-consulta"
     raiz.mkdir(parents=True)
-    linhas = _linhas("juros_parametros_consulta.json")
-    (raiz / "juros_parametros_consulta_2026.json").write_bytes(
-        serialize_rows(DATASETS["juros_parametros_consulta"], linhas)
+    linhas = _linhas("juros-parametros-consulta.json")
+    (raiz / _nome("juros-parametros-consulta", 2026)).write_bytes(
+        serialize_rows(DATASETS["juros-parametros-consulta"], linhas)
     )
     res = converter.convert(tmp_path / "raw", tmp_path / "lake")
     assert res.converted == 0 and res.errors == []
@@ -264,8 +283,10 @@ def _planejado(itens: list[Planned], caminho: Path) -> Planned:
 
 
 def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
-    (raw / "expectativas" / "anotacao.pdf").write_bytes(b"%PDF")
-    (raw / "expectativas" / "expectativas_selic_2026.json.tmp").write_bytes(b"x")
+    (raw / "expectativas-selic" / "anotacao.pdf").write_bytes(b"%PDF")
+    (
+        raw / "expectativas-selic" / f"{_nome('expectativas-selic', 2026)}.tmp"
+    ).write_bytes(b"x")
     antigo = raw / "scr" / "scrdata_2023@20240101.zip"
     novo = raw / "scr" / "scrdata_2023@20250101.zip"
     outro = raw / "estban_agencia" / "estban_agencia_2025-01@20250301.zip"
@@ -277,8 +298,7 @@ def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
     itens = converter.inventory(raw)
 
     for dataset, (_, ano) in FONTES.items():
-        nome = dataset if ano is None else f"{dataset}_{ano}"
-        item = _planejado(itens, raw / DATASETS[dataset].group / f"{nome}.json")
+        item = _planejado(itens, raw / dataset / _nome(dataset, ano))
         assert (item.dataset, item.skip_reason) == (dataset, None)
     assert _planejado(itens, antigo).skip_reason == "superado"
     assert _planejado(itens, novo).dataset == "scr"
@@ -286,7 +306,7 @@ def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
     assert _planejado(itens, pix).dataset == "pix_municipio_transacoes"
     assert _planejado(itens, cosif).dataset == "cosif"
     assert (
-        _planejado(itens, raw / "expectativas" / "anotacao.pdf").skip_reason
+        _planejado(itens, raw / "expectativas-selic" / "anotacao.pdf").skip_reason
         == "nao_tabular"
     )
     # sidecar de manifesto e temporário não são dado
@@ -313,18 +333,21 @@ def test_dia_seguinte_sem_mudanca_na_fonte_nao_reconverte_o_lake(
     """Regeração: sem ETag, o mesmo dado no dia seguinte não mexe no lake."""
     import datetime as dt
 
-    spec = DATASETS["expectativas_selic"]
+    spec = DATASETS["expectativas-selic"]
     fake = FakeOlinda({"ExpectativasMercadoSelic": _linhas("focus_selic_2026.json")})
-    raw = tmp_path / "raw" / "expectativas" / "expectativas_selic_2026.json"
+    pasta = tmp_path / "raw" / "expectativas-selic"
     lake = tmp_path / "lake"
 
     def coletar(dia: dt.date) -> str:
+        # como o plugin: o caminho leva o carimbo do dia, a vigente é a mais nova
+        caminho = pasta / _nome("expectativas-selic", 2026, f"{dia:%Y%m%d}")
         with cliente(fake) as http:
             return sync_olinda_entry(
                 olinda_page_fetcher(http, spec.url),
                 spec,
                 2026,
-                raw,
+                caminho,
+                previous=latest_version(caminho),
                 today=dia,
                 page_size=40,
             ).status
@@ -340,3 +363,13 @@ def test_dia_seguinte_sem_mudanca_na_fonte_nao_reconverte_o_lake(
     assert coletar(dt.date(2026, 12, 9)) == "updated"
     terceira = converter.convert(tmp_path / "raw", lake)
     assert (terceira.converted, terceira.skipped) == (1, 0)
+    # as três coletas deixaram duas versões (7 e 9); o lake lê só a mais nova
+    assert sorted(p.name for p in pasta.glob("*.json") if "manifest" not in p.name) == [
+        "expectativas-selic_2026@20261207.json",
+        "expectativas-selic_2026@20261209.json",
+    ]
+    inventario = {i.path.name: i for i in converter.inventory(tmp_path / "raw")}
+    assert inventario["expectativas-selic_2026@20261207.json"].skip_reason == "superado"
+    assert inventario["expectativas-selic_2026@20261209.json"].dataset == (
+        "expectativas-selic"
+    )

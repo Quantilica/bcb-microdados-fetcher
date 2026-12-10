@@ -12,7 +12,7 @@ from quantilica.core.http import HttpStatusError
 
 from bcb_microdados_fetcher import catalog
 from bcb_microdados_fetcher.client import BcbMicrodadosClient
-from bcb_microdados_fetcher.constants import ESTBAN_IDENTIFICADOR
+from bcb_microdados_fetcher.constants import ESTBAN_IDENTIFICADOR, OLINDA_ODATA_DATASETS
 
 FIX = Path(__file__).parent / "fixtures" / "listagens"
 
@@ -145,8 +145,7 @@ def test_list_datasets_serve_descoberta(monkeypatch: pytest.MonkeyPatch) -> None
         "cosif",
         "pix_municipio_transacoes",
         "scr_sub_regiao",
-        "expectativas",
-        "juros",
+        *OLINDA_ODATA_DATASETS,  # um grupo por conjunto do Focus e dos juros
     }
     monkeypatch.setattr(catalog, "_REPORT", None)
     assert catalog.list_datasets("estban") == []  # BCB_DISCOVER=0: sem rede

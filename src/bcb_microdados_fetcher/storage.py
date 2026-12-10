@@ -38,15 +38,13 @@ class DataRepository(BaseDataRepository):
 
         extra = entry.get("extra") or {}
         if extra.get("stable_name") and year is not None and month is not None:
-            # Olinda não devolve Last-Modified: sem carimbo @data o nome mudaria
-            # todo dia e o arquivo seria baixado de novo. Reforçar com --force.
+            # Funções OData mensais (Pix, SCR por sub-região): o Olinda não devolve
+            # Last-Modified e sem carimbo @data o nome mudaria todo dia e o arquivo
+            # seria baixado de novo. Reforçar com --force.
             return self.storage.path_for(f"{group}/{base_id}_{year}-{month:02d}.{ext}")
-        if extra.get("stable_name") and month is None:
-            # Conjuntos OData do Olinda (Focus, juros): um arquivo por ano da chave
-            # de data, ou um só na dimensão, reescrito no lugar pelo sync incremental.
-            stem = base_id if year is None else f"{base_id}_{year}"
-            return self.storage.path_for(f"{group}/{stem}.{ext}")
-
+        # Conjuntos OData do Olinda (Focus, juros): ``<pasta>_<AAAA>@<carimbo>.json``,
+        # um por ano da chave de data, ou ``<pasta>@<carimbo>.json`` na dimensão. O
+        # carimbo é o dia da coleta que mudou o arquivo (``odata_sync.latest_version``).
         if year is None:
             filename = stamp_filename(base_id, ext, timestamp)
         elif month is not None:

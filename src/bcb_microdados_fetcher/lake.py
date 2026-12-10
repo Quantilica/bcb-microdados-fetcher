@@ -59,10 +59,9 @@ from .constants import (
 from .odata_sync import read_rows
 
 SOURCE_ID = "bcb-microdados"
-#: datasets dos conjuntos OData do Olinda (Focus e taxas de juros), um por conjunto.
+#: datasets dos conjuntos OData do Olinda (Focus e taxas de juros), um por conjunto. A
+#: pasta do bruto de cada um tem o mesmo nome (o grupo do ``sync``).
 ODATA_DATASETS = tuple(d.dataset for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS))
-#: pastas do bruto desses conjuntos (o grupo do ``sync``).
-ODATA_DIRS = ("expectativas", "juros")
 DATASETS = [
     "scr",
     "estban_municipio",
@@ -529,7 +528,6 @@ _ODATA_DECIMAIS = frozenset(
     }
 )
 _ODATA_INTEIROS = frozenset({"numero_respondentes", "base_calculo", "posicao"})
-_ODATA_ARQUIVO = re.compile(r"(?P<dataset>.+?)_(?P<ano>\d{4})")
 
 
 def _snake(nome: str) -> str:
@@ -537,23 +535,26 @@ def _snake(nome: str) -> str:
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", nome).lower()
 
 
-def _odata_do_arquivo(raw_file: Path) -> tuple[OlindaDataset, int | None] | None:
-    """O conjunto e o ano de um bruto do Focus ou das taxas de juros, pelo nome.
+def _alias(dataset_id: str) -> str:
+    """O ``alias`` do ``_dataset.json``: o id com ``-`` trocado por ``_``."""
+    return dataset_id.replace("-", "_")
 
-    O nome é ``<dataset>_<AAAA>.json`` (conjunto com data) ou ``<dataset>.json``
-    (dimensão); ``None`` para o que não é nenhum dos dois.
+
+def _odata_do_arquivo(raw_file: Path) -> tuple[OlindaDataset, int | None] | None:
+    """O conjunto e o ano de um bruto do Focus ou das taxas de juros.
+
+    O conjunto vem da pasta do arquivo (o nome do dataset); o ano, do nome
+    ``<dataset>_<AAAA>@<carimbo>.json`` (conjunto com data) ou, na dimensão,
+    ``<dataset>@<carimbo>.json``. ``None`` para o que não é nenhum dos dois.
     """
-    stem = raw_file.name.removesuffix(".json")
-    if raw_file.name == stem:
+    spec = OLINDA_ODATA_DATASETS.get(raw_file.parent.name)
+    if spec is None or raw_file.suffix != ".json":
         return None
-    spec = OLINDA_ODATA_DATASETS.get(stem)
-    if spec is not None and spec.key is None:
-        return spec, None
-    m = _ODATA_ARQUIVO.fullmatch(stem)
-    spec = OLINDA_ODATA_DATASETS.get(m["dataset"]) if m else None
-    if m and spec is not None and spec.key is not None:
-        return spec, int(m["ano"])
-    return None
+    chave = file_key(raw_file)
+    if spec.key is None:
+        return (spec, None) if chave == spec.dataset else None
+    m = re.fullmatch(rf"{re.escape(spec.dataset)}_(\d{{4}})", chave)
+    return (spec, int(m[1])) if m else None
 
 
 def _ano_da_chave(valor: Any) -> int:
@@ -610,7 +611,7 @@ def _dataset_do_bruto(raw_file: Path) -> str | None:
     """O dataset que o ``convert`` daria a ``raw_file`` (``None`` se a nenhum)."""
     fname = raw_file.name.lower()
     parent = raw_file.parent.name.lower()
-    if parent in ODATA_DIRS:
+    if parent in OLINDA_ODATA_DATASETS:
         achado = _odata_do_arquivo(raw_file)
         return achado[0].dataset if achado else None
     if parent in OLINDA_DATASETS:
@@ -679,7 +680,7 @@ class BcbMicrodadosLakeConverter:
                     DatasetDescriptor(
                         source_id=self.source_id,
                         dataset_id=odata_ds,
-                        alias=odata_ds,
+                        alias=_alias(odata_ds),
                         partition_keys=keys,
                         partition_types=partition_types_for(keys),
                     ),
@@ -760,8 +761,8 @@ class BcbMicrodadosLakeConverter:
             fname = raw_file.name.lower()
             parent = raw_file.parent.name.lower()
 
-            # 0a. Focus e taxas de juros (JSON por conjunto e ano): pasta do grupo
-            if parent in ODATA_DIRS:
+            # 0a. Focus e taxas de juros (JSON por conjunto e ano): pasta do dataset
+            if parent in OLINDA_ODATA_DATASETS:
                 self._convert_odata(raw_file, writers, res)
             # 0. Olinda (JSON mensal): grupo exato, antes do "scr" por substring
             elif parent in OLINDA_DATASETS:

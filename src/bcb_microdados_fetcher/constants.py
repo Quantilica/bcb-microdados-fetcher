@@ -125,6 +125,9 @@ JANELA_REBAIXA_DIAS = 14
 class OlindaDataset:
     """Um conjunto de entidades OData do Olinda que vira um dataset do lake.
 
+    O ``dataset`` é o nome único do conjunto: grupo do catálogo, pasta do bruto e
+    dataset do lake (``expectativas-selic``).
+
     ``key`` é a coluna de data pela qual se pagina (intervalo de chave, nunca
     ``$skip``) e da qual vem a partição ``ano``; ``None`` marca uma dimensão
     (sem data, baixada inteira numa só consulta, sem partição). ``order`` são as
@@ -135,7 +138,6 @@ class OlindaDataset:
     """
 
     dataset: str
-    group: str
     service_url: str
     entity_set: str
     name: str
@@ -144,6 +146,11 @@ class OlindaDataset:
     start_year: int | None = None
     window_days: int | None = JANELA_REBAIXA_DIAS
     monthly_key: bool = False
+
+    @property
+    def group(self) -> str:
+        """O grupo do catálogo e a pasta do bruto: o próprio ``dataset``."""
+        return self.dataset
 
     @property
     def url(self) -> str:
@@ -160,8 +167,7 @@ def _focus(
     key: str = "Data",
 ) -> OlindaDataset:
     return OlindaDataset(
-        dataset=f"expectativas_{slug}",
-        group="expectativas",
+        dataset=f"expectativas-{slug}",
         service_url=EXPECTATIVAS_URL,
         entity_set=entity_set,
         name=f"Focus — {name}",
@@ -191,14 +197,14 @@ EXPECTATIVAS_DATASETS: tuple[OlindaDataset, ...] = (
         ("Indicador", "IndicadorDetalhe", "DataReferencia", "baseCalculo"),
     ),
     _focus(
-        "top5_mensais",
+        "top5-mensais",
         "ExpectativasMercadoTop5Mensais",
         "Top 5 mensais",
         2001,
         ("Indicador", "DataReferencia", "tipoCalculo"),
     ),
     _focus(
-        "top5_anuais",
+        "top5-anuais",
         "ExpectativasMercadoTop5Anuais",
         "Top 5 anuais",
         2001,
@@ -212,14 +218,14 @@ EXPECTATIVAS_DATASETS: tuple[OlindaDataset, ...] = (
         ("Indicador", "DataReferencia", "baseCalculo"),
     ),
     _focus(
-        "top5_selic",
+        "top5-selic",
         "ExpectativasMercadoTop5Selic",
         "Top 5 Selic",
         2004,
         ("indicador", "reuniao", "tipoCalculo"),
     ),
     _focus(
-        "inflacao_12_meses",
+        "inflacao-12-meses",
         "ExpectativasMercadoInflacao12Meses",
         "inflação nos próximos 12 meses",
         2001,
@@ -233,36 +239,35 @@ EXPECTATIVAS_DATASETS: tuple[OlindaDataset, ...] = (
         ("Indicador", "Reuniao", "baseCalculo"),
     ),
     _focus(
-        "top5_trimestrais",
+        "top5-trimestrais",
         "ExpectativaMercadoTop5Trimestral",
         "Top 5 trimestrais",
         2021,
         ("Indicador", "DataReferencia", "tipoCalculo"),
     ),
     _focus(
-        "top5_inflacao_12_meses",
+        "top5-inflacao-12-meses",
         "ExpectativasMercadoTop5Inflacao12Meses",
         "Top 5 inflação nos próximos 12 meses",
         2001,
         ("Indicador", "Suavizada", "tipoCalculo"),
     ),
     _focus(
-        "inflacao_24_meses",
+        "inflacao-24-meses",
         "ExpectativasMercadoInflacao24Meses",
         "inflação nos próximos 24 meses",
         2021,
         ("Indicador", "Suavizada", "baseCalculo"),
     ),
     _focus(
-        "top5_inflacao_24_meses",
+        "top5-inflacao-24-meses",
         "ExpectativasMercadoTop5Inflacao24Meses",
         "Top 5 inflação nos próximos 24 meses",
         2021,
         ("Indicador", "Suavizada", "tipoCalculo"),
     ),
     OlindaDataset(
-        dataset="expectativas_datas_referencia",
-        group="expectativas",
+        dataset="expectativas-datas-referencia",
         service_url=EXPECTATIVAS_URL,
         entity_set="DatasReferencia",
         name="Focus — datas de referência dos períodos",
@@ -273,8 +278,7 @@ EXPECTATIVAS_DATASETS: tuple[OlindaDataset, ...] = (
 # ``TaxasJurosDiariaPorInicioPeriodo`` devolve nulos.
 JUROS_DATASETS: tuple[OlindaDataset, ...] = (
     OlindaDataset(
-        dataset="juros_mensal",
-        group="juros",
+        dataset="juros-mensal",
         service_url=TAXA_JUROS_URL,
         entity_set="TaxasJurosMensalPorMes",
         name="Taxas de juros — ranking mensal por instituição",
@@ -285,8 +289,7 @@ JUROS_DATASETS: tuple[OlindaDataset, ...] = (
         monthly_key=True,
     ),
     OlindaDataset(
-        dataset="juros_diaria",
-        group="juros",
+        dataset="juros-diaria",
         service_url=TAXA_JUROS_URL,
         entity_set="ConsultaUnificada",
         name="Taxas de juros — ranking diário por instituição",
@@ -295,15 +298,13 @@ JUROS_DATASETS: tuple[OlindaDataset, ...] = (
         start_year=2012,
     ),
     OlindaDataset(
-        dataset="juros_parametros_consulta",
-        group="juros",
+        dataset="juros-parametros-consulta",
         service_url=TAXA_JUROS_URL,
         entity_set="ParametrosConsulta",
         name="Taxas de juros — segmentos e modalidades",
     ),
     OlindaDataset(
-        dataset="juros_consulta_datas",
-        group="juros",
+        dataset="juros-consulta-datas",
         service_url=TAXA_JUROS_URL,
         entity_set="ConsultaDatas",
         name="Taxas de juros — períodos de consulta",

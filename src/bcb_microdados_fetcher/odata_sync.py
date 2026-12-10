@@ -1,9 +1,13 @@
 """Sync incremental dos conjuntos OData do Olinda (Focus e taxas de juros).
 
 Cada conjunto vira um arquivo JSON por ano da data-chave
-(``expectativas_selic_2026.json``) ou, nas dimensões, um arquivo só
-(``juros_parametros_consulta.json``). O nome é estável (sem carimbo ``@data``): o
-arquivo do ano corrente é reescrito no lugar a cada coleta.
+(``expectativas-selic/expectativas-selic_2026@20261209.json``) ou, nas dimensões, um
+arquivo só (``juros-parametros-consulta/juros-parametros-consulta@20261209.json``).
+O carimbo ``@AAAAMMDD`` é o dia da coleta que mudou o conteúdo: a Olinda não manda
+``Last-Modified``, então o fetcher só grava uma versão nova quando as linhas mudaram
+(``latest_version`` acha a versão vigente de que a coleta parte) e as anteriores
+ficam como estão. Sem mudança, o arquivo vigente é mantido, com a verificação do dia
+registrada no sidecar.
 
 O Olinda não manda ``ETag`` nem ``Last-Modified``, recusa ``HEAD`` e ``/$count`` e
 fica lento no ``$skip`` profundo. Por isso a coleta é por intervalo da chave
@@ -37,10 +41,12 @@ import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from quantilica.core.exceptions import FetchError
+from quantilica.core.lake import file_key, select_current
 from quantilica.core.manifests import (
+    MANIFEST_SIDECAR_SUFFIX,
     DownloadManifest,
     SourceMetadata,
     read_manifest_sidecar,
@@ -58,6 +64,7 @@ __all__ = [
     "SyncOutcome",
     "SyncStatus",
     "is_frozen",
+    "latest_version",
     "read_rows",
     "serialize_rows",
     "sync_olinda_entry",
@@ -94,6 +101,27 @@ class SyncOutcome:
     def changed(self) -> bool:
         """Se o arquivo foi criado ou reescrito."""
         return self.status in ("created", "updated")
+
+
+def latest_version(path: Path) -> Path | None:
+    """A versão mais recente de ``path`` na pasta (o mesmo arquivo, outro carimbo).
+
+    Compara pela chave do arquivo (nome sem ``@carimbo`` nem extensão) e pelo
+    carimbo; ``None`` se a pasta não tem nenhuma versão. ``path`` não precisa existir.
+    """
+    key = file_key(path)
+    if not path.parent.is_dir():
+        return None
+    candidates = [
+        p
+        for p in path.parent.iterdir()
+        if p.is_file()
+        and p.suffix == path.suffix
+        and not p.name.endswith((MANIFEST_SIDECAR_SUFFIX, ".tmp"))
+        and file_key(p) == key
+    ]
+    # ``select_current`` devolve o mesmo tipo que recebe (``PurePath`` para o pyright).
+    return max(cast("list[Path]", select_current(candidates)), default=None)
 
 
 def read_rows(path: Path) -> list[dict[str, Any]]:
@@ -331,6 +359,7 @@ def sync_olinda_entry(
     year: int | None,
     path: Path,
     *,
+    previous: Path | None = None,
     today: dt.date | None = None,
     force: bool = False,
     page_size: int = OLINDA_PAGE_SIZE,
@@ -344,7 +373,12 @@ def sync_olinda_entry(
         fetch: ``fetch_page(params)`` do conjunto (``olinda_page_fetcher``).
         spec: O conjunto.
         year: O ano da chave; ``None`` para dimensão.
-        path: O JSON de destino (nome estável).
+        path: O JSON de destino: o nome com o carimbo de hoje.
+        previous: A versão vigente de que a coleta parte (``latest_version``). Sem
+            ela, ``path`` é a versão vigente se existir. Com conteúdo igual, a
+            vigente é mantida e ``path`` não é gravado; com conteúdo novo, ``path``
+            é gravado e a vigente fica como está (a não ser que seja o próprio
+            ``path``, que então é reescrito).
         today: Hoje (injetável nos testes).
         force: Rebaixa o ano inteiro e ignora a verificação do dia e o
             congelamento do ano fechado.
@@ -361,21 +395,24 @@ def sync_olinda_entry(
         ODataPaginationError: A fonte ignorou o filtro de chave.
     """
     today = today or dt.date.today()
-    if not force:
-        motivo = is_frozen(spec, year, path, today)
+    if previous is None and path.exists():
+        previous = path
+    vigente = previous if previous is not None and previous.exists() else None
+    if not force and vigente is not None:
+        motivo = is_frozen(spec, year, vigente, today)
         if motivo == "frozen":
-            return SyncOutcome("frozen", path)
+            return SyncOutcome("frozen", vigente)
         if motivo == "verified-today":
-            return SyncOutcome("verified-today", path)
+            return SyncOutcome("verified-today", vigente)
 
     if progress is not None:
         progress(0, 0)
     try:
-        existing = read_rows(path)
+        existing = read_rows(vigente) if vigente is not None else []
     except (OSError, ValueError, FetchError) as exc:
         # Arquivo truncado ou de outro formato: não trava a entrada para sempre,
         # recoleta o ano inteiro e troca o arquivo.
-        logger.warning("%s ilegível (%s); recoletando do começo", path.name, exc)
+        logger.warning("%s ilegível (%s); recoletando do começo", vigente, exc)
         existing, force = [], True
     recorder = _Recorder(fetch)
     if spec.key is None:
@@ -399,9 +436,13 @@ def sync_olinda_entry(
     first_params = recorder.first or {}
     url = olinda_url(spec.url, {"$format": "json", **first_params})
     unchanged = (
-        path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+        vigente is not None
+        and hashlib.sha256(vigente.read_bytes()).hexdigest() == digest
     )
-    if not unchanged:
+    if unchanged:
+        assert vigente is not None
+        path = vigente
+    else:
         _write_atomic(path, data)
         if progress is not None:
             progress(len(data), len(data))
