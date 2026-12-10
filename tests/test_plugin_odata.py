@@ -226,8 +226,8 @@ def test_mudanca_grava_versao_nova_e_guarda_a_anterior(
 
 def test_novos_grupos_nao_mexem_nos_antigos() -> None:
     assert [e["id"] for e in list_datasets("pix")][:1] == [
-        "pix_municipio_transacoes_2020_11"
+        "pix-municipio-transacoes_2020-11"
     ]
     assert set(OLINDA_ODATA_DATASETS).isdisjoint(
-        {"scr", "cosif", "pix_municipio_transacoes"}
+        {"scr", "cosif", "pix-municipio-transacoes"}
     )

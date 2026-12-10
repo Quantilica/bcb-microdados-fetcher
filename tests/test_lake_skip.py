@@ -172,9 +172,9 @@ def test_estban_em_dia_nao_transcodifica_e_cada_tarefa_conta_o_seu(
 
     leituras.clear()
     for alvo, esperado in (
-        (["estban_municipio"], 1),
-        (["estban_agencia"], 1),
-        (["estban_municipio", "estban_agencia"], 2),
+        (["estban-municipio"], 1),
+        (["estban-agencia"], 1),
+        (["estban-municipio", "estban-agencia"], 2),
     ):
         res2 = converter.convert(raw, lake, datasets=alvo)
         assert not res2.errors, res2.errors
@@ -195,18 +195,18 @@ def test_olinda_em_dia_nao_le_o_json(
     tmp_path: Path, leituras: list[str], sem_hash_por_leitura: None
 ) -> None:
     raw = tmp_path / "raw"
-    pasta = raw / "pix_municipio_transacoes"
+    pasta = raw / "pix-municipio-transacoes"
     pasta.mkdir(parents=True)
-    (pasta / "pix_municipio_transacoes_2025-09.json").write_bytes(
+    (pasta / "pix-municipio-transacoes_2025-09.json").write_bytes(
         (FIX / "pix_municipio_202509.json").read_bytes()
     )
     _sidecars(raw)
     lake = tmp_path / "lake"
-    res = converter.convert(raw, lake, datasets=["pix_municipio_transacoes"])
+    res = converter.convert(raw, lake, datasets=["pix-municipio-transacoes"])
     assert (res.converted, res.errors) == (1, [])
 
     leituras.clear()
-    res2 = converter.convert(raw, lake, datasets=["pix_municipio_transacoes"])
+    res2 = converter.convert(raw, lake, datasets=["pix-municipio-transacoes"])
     assert (res2.converted, res2.skipped, res2.errors) == (0, 1, [])
     assert leituras == []
 
@@ -268,9 +268,9 @@ def test_cosif_zip_novo_cai_no_caminho_completo(tmp_path: Path) -> None:
 
 def _olinda_bruto(tmp_path: Path) -> Path:
     raw = tmp_path / "raw"
-    pasta = raw / "pix_municipio_transacoes"
+    pasta = raw / "pix-municipio-transacoes"
     pasta.mkdir(parents=True)
-    (pasta / "pix_municipio_transacoes_2025-09.json").write_bytes(
+    (pasta / "pix-municipio-transacoes_2025-09.json").write_bytes(
         (FIX / "pix_municipio_202509.json").read_bytes()
     )
     _sidecars(raw)
@@ -314,13 +314,13 @@ def test_em_dia_nao_abre_csv_nem_json_do_bruto(
     tmp_path: Path, sem_abrir_csv_nem_json, sem_hash_por_leitura: None
 ) -> None:
     raw = _scr_bruto(tmp_path)
-    (raw / "pix_municipio_transacoes").mkdir()
+    (raw / "pix-municipio-transacoes").mkdir()
     (
-        raw / "pix_municipio_transacoes" / "pix_municipio_transacoes_2025-09.json"
+        raw / "pix-municipio-transacoes" / "pix-municipio-transacoes_2025-09.json"
     ).write_bytes((FIX / "pix_municipio_202509.json").read_bytes())
     _sidecars(raw)
     lake = tmp_path / "lake"
-    alvos = ["scr", "pix_municipio_transacoes"]
+    alvos = ["scr", "pix-municipio-transacoes"]
     assert not converter.convert(raw, lake, datasets=alvos).errors
 
     sem_abrir_csv_nem_json()
@@ -453,8 +453,8 @@ def _versao_de_contrato(lake: Path, dataset: str) -> set[str | None]:
     ("bruto", "alvos", "esperado"),
     [
         (_scr_bruto, ["scr"], 3),
-        (_estban_bruto, ["estban_municipio", "estban_agencia"], 2),
-        (_olinda_bruto, ["pix_municipio_transacoes"], 1),
+        (_estban_bruto, ["estban-municipio", "estban-agencia"], 2),
+        (_olinda_bruto, ["pix-municipio-transacoes"], 1),
     ],
 )
 def test_revisao_de_layout_nova_reconverte_uma_vez(

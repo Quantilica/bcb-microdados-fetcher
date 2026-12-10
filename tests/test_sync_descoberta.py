@@ -39,6 +39,9 @@ def _download_simulado(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return baixados
 
 
+ESTBAN_ERROS = ["descoberta:estban-agencia", "descoberta:estban-municipio"]
+
+
 def _descoberta(monkeypatch: pytest.MonkeyPatch, **kw: Any) -> None:
     monkeypatch.setattr(catalog, "_REPORT", catalog.discover(_api_listagem(**kw)))
 
@@ -59,9 +62,11 @@ def test_falha_de_descoberta_vai_ao_log_em_error(
     _descoberta(monkeypatch, no_conteudo={ESTBAN_IDENTIFICADOR})
     with caplog.at_level(logging.ERROR, logger="bcb_microdados_fetcher.plugin"):
         fetcher.listar_grupo("estban")
-    (registro,) = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert "grupo estban" in registro.getMessage()
-    assert "503" in registro.getMessage()
+    registros = [r for r in caplog.records if r.levelno == logging.ERROR]
+    # o apelido reúne os dois grupos da ESTBAN: uma falha por grupo
+    assert len(registros) == 2
+    assert {"grupo estban-agencia" in r.getMessage() for r in registros} == {True, False}
+    assert all("503" in r.getMessage() for r in registros)
 
 
 def test_estban_fora_do_ar_sozinho_sai_1(
@@ -72,9 +77,9 @@ def test_estban_fora_do_ar_sozinho_sai_1(
     assert res.exit_code == 1
     assert resumo is not None
     assert resumo["exit_code"] == 1
-    (erro,) = resumo["errors"]
-    assert erro["id"] == "descoberta:estban"
-    assert "conteudosite" in erro["message"] and "503" in erro["message"]
+    assert [e["id"] for e in resumo["errors"]] == ESTBAN_ERROS
+    for erro in resumo["errors"]:
+        assert "conteudosite" in erro["message"] and "503" in erro["message"]
 
 
 def test_estban_fora_do_ar_com_scr_baixando_sai_3(
@@ -87,9 +92,9 @@ def test_estban_fora_do_ar_com_scr_baixando_sai_3(
     assert res.exit_code == 3
     assert _download_simulado  # o SCR baixou
     assert resumo is not None
-    assert [e["id"] for e in resumo["errors"]] == ["descoberta:estban"]
-    assert resumo["failed"] == 1
-    assert resumo["total"] == resumo["succeeded"] + 1
+    assert [e["id"] for e in resumo["errors"]] == ESTBAN_ERROS
+    assert resumo["failed"] == 2
+    assert resumo["total"] == resumo["succeeded"] + 2
 
 
 def test_falha_so_vale_para_o_grupo_pedido(
@@ -128,7 +133,7 @@ def test_grupo_inteiro_sem_arquivo_sai_1(
     res, resumo = _sync(tmp_path, "estban")
     assert res.exit_code == 1
     assert resumo is not None
-    assert [e["id"] for e in resumo["errors"]] == ["descoberta:estban"]
+    assert [e["id"] for e in resumo["errors"]] == ESTBAN_ERROS
 
 
 def test_descoberta_desligada_nao_deixa_estban_sair_0(

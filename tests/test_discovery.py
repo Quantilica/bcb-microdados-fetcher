@@ -15,6 +15,7 @@ from bcb_microdados_fetcher.client import BcbMicrodadosClient
 from bcb_microdados_fetcher.constants import ESTBAN_IDENTIFICADOR, OLINDA_ODATA_DATASETS
 
 FIX = Path(__file__).parent / "fixtures" / "listagens"
+ESTBAN_GRUPOS = ("estban-agencia", "estban-municipio")
 
 
 class FakeHttp:
@@ -75,18 +76,27 @@ def _api(**kw) -> BcbMicrodadosClient:
 
 def test_estban_restaurado_pela_listagem() -> None:
     rep = catalog.discover(_api())
-    by_id = {e.id: e for e in rep.entries["estban"]}
-    e = by_id["estban_municipio_2026_06"]
+    by_id = {e.id: e for e in rep.entries["estban-municipio"]}
+    e = by_id["estban-municipio_2026-06"]
     assert e.url == (
         "https://www.bcb.gov.br/content/estatisticas/estatistica_bancaria_estban/"
         "municipio/202606_ESTBAN.csv.zip"
     )
-    assert (e.year, e.month, e.ext, e.group) == (2026, 6, "zip", "estban")
+    assert (e.year, e.month, e.ext, e.group) == (
+        2026,
+        6,
+        "zip",
+        "estban-municipio",
+    )
+    assert e.base_id == "estban-municipio"
     assert e.extra and e.extra["tamanho"] == 883348
     # extensões irregulares: .csv puro em 2023-01, .ZIP em 2022-12
-    assert by_id["estban_municipio_2023_01"].ext == "csv"
-    assert by_id["estban_municipio_2022_12"].ext == "zip"
-    assert "estban_agencia_1988_07" in by_id
+    assert by_id["estban-municipio_2023-01"].ext == "csv"
+    assert by_id["estban-municipio_2022-12"].ext == "zip"
+    # cada série da ESTBAN é um grupo, com a própria pasta no bruto
+    agencia = {e.id: e for e in rep.entries["estban-agencia"]}
+    assert "estban-agencia_1988-07" in agencia
+    assert {e.group for e in agencia.values()} == {"estban-agencia"}
     # a linha sem arquivo (pasta) é ignorada e não conta como erro
     assert rep.unparsed == []
 
@@ -94,11 +104,11 @@ def test_estban_restaurado_pela_listagem() -> None:
 def test_cosif_deduplica_2025_12() -> None:
     rep = catalog.discover(_api())
     by_id = {e.id: e for e in rep.entries["cosif"]}
-    e = by_id["cosif_bancos_2025_12"]
+    e = by_id["cosif_bancos_2025-12"]
     assert e.url.endswith("/cosif/Bancos/202512BANCOS.csv.zip")
     assert e.extra and e.extra["duplicatas"] == ["202512BANCOS.zip.csv.zip"]
     assert ("cosif_bancos", 2025, 12) in rep.duplicates
-    assert "cosif_combinados_2013_06" in by_id
+    assert "cosif_combinados_2013-06" in by_id
 
 
 def test_pasta_ausente_e_erro_contado_sem_derrubar_o_resto() -> None:
@@ -106,14 +116,14 @@ def test_pasta_ausente_e_erro_contado_sem_derrubar_o_resto() -> None:
     # só Bancos e Combinados têm fixture; as outras 6 pastas contam erro
     assert "cosif/Cooperativas-de-credito" in rep.listing_errors
     assert rep.errors == len(rep.listing_errors) + len(rep.unparsed) >= 6
-    assert rep.entries["cosif"] and rep.entries["estban"]
+    assert rep.entries["cosif"] and rep.entries["estban-municipio"]
 
 
 def test_conteudosite_indisponivel_zera_o_grupo_e_conta() -> None:
     rep = catalog.discover(_api(no_conteudo={"cosif"}))
     assert rep.entries["cosif"] == []
     assert "conteudosite:cosif" in rep.listing_errors
-    assert rep.entries["estban"]
+    assert rep.entries["estban-municipio"] and rep.entries["estban-agencia"]
 
 
 def test_scr_dirigido_por_head() -> None:
@@ -138,13 +148,14 @@ def test_scr_head_inconclusivo_mantem_anos_e_conta() -> None:
 def test_list_datasets_serve_descoberta(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(catalog, "_REPORT", catalog.discover(_api()))
     ids = {e["id"] for e in catalog.list_datasets("estban")}
-    assert "estban_agencia_2026_06" in ids
+    assert "estban-agencia_2026-06" in ids and "estban-municipio_2026-06" in ids
     assert {e["group"] for e in catalog.list_datasets()} == {
         "scr",
-        "estban",
+        "estban-agencia",
+        "estban-municipio",
         "cosif",
-        "pix_municipio_transacoes",
-        "scr_sub_regiao",
+        "pix-municipio-transacoes",
+        "scr-sub-regiao",
         *OLINDA_ODATA_DATASETS,  # um grupo por conjunto do Focus e dos juros
     }
     monkeypatch.setattr(catalog, "_REPORT", None)
@@ -156,7 +167,7 @@ def test_olinda_meses_nao_publicados_saem_do_fim() -> None:
     today = dt.date.today()
     fake_last = 202509
     rep = catalog.discover(_api(olinda_last=fake_last))
-    pix = rep.entries["pix_municipio_transacoes"]
+    pix = rep.entries["pix-municipio-transacoes"]
     assert (pix[0].year, pix[0].month) == (2020, 11)
     # só olha os 4 últimos meses; o resto do intervalo fica pela aritmética
     months_to_today = (today.year - 2025) * 12 + today.month - 9
@@ -175,10 +186,10 @@ def test_olinda_sondagem_usa_top_1() -> None:
 
 def test_olinda_inconclusivo_mantem_o_mes_e_conta() -> None:
     rep = catalog.discover(_api(olinda_fail=True))
-    assert rep.entries["scr_sub_regiao"][-1].month == dt.date.today().month
-    assert sorted(set(i.rsplit("_", 2)[0] for i in rep.olinda_inconclusive)) == [
-        "pix_municipio_transacoes",
-        "scr_sub_regiao",
+    assert rep.entries["scr-sub-regiao"][-1].month == dt.date.today().month
+    assert sorted(set(i.rsplit("_", 1)[0] for i in rep.olinda_inconclusive)) == [
+        "pix-municipio-transacoes",
+        "scr-sub-regiao",
     ]
 
 
@@ -227,7 +238,9 @@ def _api_listagem(**kw) -> BcbMicrodadosClient:
 def test_listagem_saudavel_nao_tem_falha() -> None:
     rep = catalog.discover(_api_listagem())
     assert rep.failures == []
-    assert rep.group_failures("estban") == rep.group_failures("cosif") == []
+    assert rep.group_failures("estban-agencia") == []
+    assert rep.group_failures("estban-municipio") == []
+    assert rep.group_failures("cosif") == []
 
 
 def test_pasta_vazia_valida_nao_e_falha() -> None:
@@ -243,17 +256,20 @@ def test_pasta_vazia_valida_nao_e_falha() -> None:
 
 def test_conteudosite_fora_do_ar_e_falha_com_a_causa() -> None:
     rep = catalog.discover(_api_listagem(no_conteudo={ESTBAN_IDENTIFICADOR}))
-    assert rep.entries["estban"] == []
-    (falha,) = rep.group_failures("estban")
-    assert falha.startswith(f"conteudosite:{ESTBAN_IDENTIFICADOR}: ")
-    assert "503" in falha
+    # a listagem é uma só para os dois grupos da ESTBAN: ambos ficam sem arquivo
+    for grupo in ESTBAN_GRUPOS:
+        assert rep.entries[grupo] == []
+        (falha,) = rep.group_failures(grupo)
+        assert falha.startswith(f"conteudosite:{ESTBAN_IDENTIFICADOR}: ")
+        assert "503" in falha
     assert rep.group_failures("cosif") == []  # o outro grupo não é afetado
 
 
 def test_identificador_mudado_e_falha() -> None:
     """A resposta é JSON válido, mas sem ``tronco``/``guidLista``."""
     rep = catalog.discover(_api_listagem(conteudo={"conteudo": []}))
-    for grupo, ident in (("estban", ESTBAN_IDENTIFICADOR), ("cosif", "cosif")):
+    pares = [(g, ESTBAN_IDENTIFICADOR) for g in ESTBAN_GRUPOS] + [("cosif", "cosif")]
+    for grupo, ident in pares:
         (falha,) = rep.group_failures(grupo)
         assert falha.startswith(f"conteudosite:{ident}: KeyError")
         assert rep.entries[grupo] == []
@@ -265,7 +281,8 @@ def test_listagem_de_pasta_com_erro_http_e_falha() -> None:
     assert len(falhas) == 6
     assert any(f.startswith("cosif/Cooperativas-de-credito: ") for f in falhas)
     assert "404" in falhas[0]
-    assert rep.group_failures("estban") == []
+    assert rep.group_failures("estban-agencia") == []
+    assert rep.group_failures("estban-municipio") == []
 
 
 def test_formato_novo_sem_periodo_identificavel_e_falha() -> None:
@@ -274,19 +291,22 @@ def test_formato_novo_sem_periodo_identificavel_e_falha() -> None:
         {"Nome": "outro.csv", "Url": "https://bcb/y.csv", "DataDocumento": "?"},
     ]
     rep = catalog.discover(_api_listagem(docs={"municipio": itens}))
-    (falha,) = rep.group_failures("estban")
-    assert falha.startswith("estban/municipio: 2 item(ns) sem período identificável")
-    assert rep.entries["estban"]  # a pasta "agencia" segue
+    (falha,) = rep.group_failures("estban-municipio")
+    assert falha.startswith(
+        "estban-municipio/municipio: 2 item(ns) sem período identificável"
+    )
+    assert rep.entries["estban-agencia"]  # a pasta "agencia" segue
+    assert rep.group_failures("estban-agencia") == []
     assert rep.unparsed == [
-        "estban_municipio:relatorio-final.csv",
-        "estban_municipio:outro.csv",
+        "estban-municipio:relatorio-final.csv",
+        "estban-municipio:outro.csv",
     ]
 
 
 def test_grupo_inteiro_sem_arquivo_e_falha() -> None:
     """Todas as pastas respondem vazio: o grupo não pode sumir sem erro."""
     rep = catalog.discover(_api_listagem(todas_vazias=True))
-    for grupo in ("estban", "cosif"):
+    for grupo in (*ESTBAN_GRUPOS, "cosif"):
         (falha,) = rep.group_failures(grupo)
         assert falha.startswith(f"{grupo}: a listagem respondeu, mas nenhuma das ")
         assert rep.entries[grupo] == []
@@ -296,9 +316,12 @@ def test_group_failures_sem_descoberta_so_vale_para_estban_e_cosif(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(catalog, "_REPORT", None)  # BCB_DISCOVER=0 nos testes
-    for grupo in ("estban", "cosif", "estatistica_bancaria", "bancos"):
+    for grupo in ("estban-agencia", "estban-municipio", "cosif", "bancos"):
         (falha,) = catalog.group_failures(grupo)
         assert "descoberta desligada" in falha
+    # o apelido reúne os dois grupos da ESTBAN: uma falha por grupo
+    for apelido in ("estban", "estatistica-bancaria"):
+        assert len(catalog.group_failures(apelido)) == 2
     assert catalog.group_failures("scr") == []
     assert catalog.group_failures("pix") == []
 

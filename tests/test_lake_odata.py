@@ -89,11 +89,11 @@ def test_o_conversor_declara_os_dezessete_datasets_novos_e_os_seis_antigos() -> 
     assert converter.datasets() == TODOS
     assert TODOS[:6] == [
         "scr",
-        "estban_municipio",
-        "estban_agencia",
+        "estban-municipio",
+        "estban-agencia",
         "cosif",
-        "pix_municipio_transacoes",
-        "scr_sub_regiao",
+        "pix-municipio-transacoes",
+        "scr-sub-regiao",
     ]
     assert set(ODATA_DATASETS) == set(DATASETS)
 
@@ -289,8 +289,8 @@ def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
     ).write_bytes(b"x")
     antigo = raw / "scr" / "scrdata_2023@20240101.zip"
     novo = raw / "scr" / "scrdata_2023@20250101.zip"
-    outro = raw / "estban_agencia" / "estban_agencia_2025-01@20250301.zip"
-    pix = raw / "pix_municipio_transacoes" / "pix_municipio_transacoes_2025-09.json"
+    outro = raw / "estban-agencia" / "estban-agencia_2025-01@20250301.zip"
+    pix = raw / "pix-municipio-transacoes" / "pix-municipio-transacoes_2025-09.json"
     cosif = raw / "cosif" / "cosif_bancos_2025-01@20250301.zip"
     for p in (antigo, novo, outro, pix, cosif):
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -302,8 +302,8 @@ def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
         assert (item.dataset, item.skip_reason) == (dataset, None)
     assert _planejado(itens, antigo).skip_reason == "superado"
     assert _planejado(itens, novo).dataset == "scr"
-    assert _planejado(itens, outro).dataset == "estban_agencia"
-    assert _planejado(itens, pix).dataset == "pix_municipio_transacoes"
+    assert _planejado(itens, outro).dataset == "estban-agencia"
+    assert _planejado(itens, pix).dataset == "pix-municipio-transacoes"
     assert _planejado(itens, cosif).dataset == "cosif"
     assert (
         _planejado(itens, raw / "expectativas-selic" / "anotacao.pdf").skip_reason

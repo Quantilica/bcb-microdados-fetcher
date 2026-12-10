@@ -48,18 +48,18 @@ def test_data_geracao_de_zip_csv_e_sem_data(tmp_path: Path) -> None:
 def test_versao_vigente_anterior_pega_o_carimbo_mais_novo_abaixo(
     tmp_path: Path,
 ) -> None:
-    _arquivo(tmp_path, "estban_agencia_2023-07@20230101.zip", "2023-01-01")
-    meio = _arquivo(tmp_path, "estban_agencia_2023-07@20240322.zip", "2024-03-21")
-    _arquivo(tmp_path, "estban_agencia_2023-08@20250101.zip", "2025-01-01")  # outro mês
-    novo = _arquivo(tmp_path, "estban_agencia_2023-07@20261123.zip", "2023-10-16")
+    _arquivo(tmp_path, "estban-agencia_2023-07@20230101.zip", "2023-01-01")
+    meio = _arquivo(tmp_path, "estban-agencia_2023-07@20240322.zip", "2024-03-21")
+    _arquivo(tmp_path, "estban-agencia_2023-08@20250101.zip", "2025-01-01")  # outro mês
+    novo = _arquivo(tmp_path, "estban-agencia_2023-07@20261123.zip", "2023-10-16")
     assert versao_vigente_anterior(novo) == meio
-    primeiro = tmp_path / "estban_agencia_2023-07@20230101.zip"
+    primeiro = tmp_path / "estban-agencia_2023-07@20230101.zip"
     assert versao_vigente_anterior(primeiro) is None
 
 
 def test_geracao_anterior_e_descartada_e_o_sidecar_fica(tmp_path: Path) -> None:
-    vigente = _arquivo(tmp_path, "estban_agencia_2023-06@20240201.zip", "2024-02-01")
-    novo = _arquivo(tmp_path, "estban_agencia_2023-06@20261123.zip", "2023-10-16")
+    vigente = _arquivo(tmp_path, "estban-agencia_2023-06@20240201.zip", "2024-02-01")
+    novo = _arquivo(tmp_path, "estban-agencia_2023-06@20261123.zip", "2023-10-16")
     assert manter_geracao_vigente(novo) == vigente
     assert not novo.exists()
     # o sidecar segue: é ele que dá o download por em dia nas próximas execuções
@@ -79,14 +79,14 @@ def test_geracao_anterior_e_descartada_e_o_sidecar_fica(tmp_path: Path) -> None:
 def test_geracao_igual_nova_ou_sem_data_vale(
     tmp_path: Path, vigente: str | None, novo: str | None
 ) -> None:
-    _arquivo(tmp_path, "estban_agencia_2023-06@20240201.csv", vigente)
-    baixado = _arquivo(tmp_path, "estban_agencia_2023-06@20261123.zip", novo)
+    _arquivo(tmp_path, "estban-agencia_2023-06@20240201.csv", vigente)
+    baixado = _arquivo(tmp_path, "estban-agencia_2023-06@20261123.zip", novo)
     assert manter_geracao_vigente(baixado) == baixado
     assert baixado.exists()
 
 
 def test_primeiro_download_sem_versao_anterior_vale(tmp_path: Path) -> None:
-    novo = _arquivo(tmp_path, "estban_agencia_2026-07@20261123.zip", "2026-11-03")
+    novo = _arquivo(tmp_path, "estban-agencia_2026-07@20261123.zip", "2026-11-03")
     assert manter_geracao_vigente(novo) == novo
 
 
@@ -94,17 +94,17 @@ def test_fetcher_descarta_o_download_regressivo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """O ``_download_file`` do fetcher passa pelo descarte (HTTP trocado por stub)."""
-    vigente = _arquivo(tmp_path, "estban_agencia_2023-06@20240201.zip", "2024-02-01")
+    vigente = _arquivo(tmp_path, "estban-agencia_2023-06@20240201.zip", "2024-02-01")
 
     def baixa(self: Any, url: str, output: Path, *a: Any, **k: Any) -> Path:
         return _arquivo(output.parent, output.name, "2023-10-16")
 
     monkeypatch.setattr(FetcherApp, "_download_file", baixa)
-    destino = tmp_path / "estban_agencia_2023-06@20261123.zip"
+    destino = tmp_path / "estban-agencia_2023-06@20261123.zip"
     assert fetcher._download_file("http://x/y.zip", destino) == vigente
     assert not destino.exists()
 
-    saida = tmp_path / "estban_agencia_2023-05@20261123.zip"
+    saida = tmp_path / "estban-agencia_2023-05@20261123.zip"
     assert fetcher._download_file("http://x/z.zip", saida) == saida  # sem anterior
 
 
@@ -115,7 +115,7 @@ def test_geracao_antiga_servida_de_novo_nao_baixa_todo_dia(tmp_path: Path) -> No
     primeiro download é descartado; o seguinte tem de ser dado por em dia pelo
     sidecar, sem outro GET.
     """
-    vigente = _arquivo(tmp_path, "estban_agencia_2023-06@20240201.zip", "2024-02-01")
+    vigente = _arquivo(tmp_path, "estban-agencia_2023-06@20240201.zip", "2024-02-01")
     antigo = _arquivo(tmp_path, "origem.zip", "2023-10-16")
     corpo = antigo.read_bytes()
     antigo.unlink()
@@ -133,7 +133,7 @@ def test_geracao_antiga_servida_de_novo_nao_baixa_todo_dia(tmp_path: Path) -> No
         return httpx2.Response(200, headers={**cab, "Content-Length": str(len(corpo))})
 
     cliente = HttpClient(transport=httpx2.MockTransport(servidor), attempts=1)
-    destino = tmp_path / "estban_agencia_2023-06@20261123.zip"
+    destino = tmp_path / "estban-agencia_2023-06@20261123.zip"
     antes = fetcher.client
     fetcher.client = cliente
     try:
@@ -164,12 +164,12 @@ def _servidor_geracao_antiga(corpo: bytes, gets: list[str]) -> HttpClient:
 
 
 _ENTRADA = {
-    "id": "estban_agencia_2023_06",
-    "base_id": "estban_agencia",
+    "id": "estban-agencia_2023-06",
+    "base_id": "estban-agencia",
     "name": "ESTBAN agência (2023-06)",
     "url": "http://x/y.zip",
     "ext": "zip",
-    "group": "estban",
+    "group": "estban-agencia",
     "year": 2023,
     "month": 6,
 }
@@ -181,9 +181,9 @@ def test_check_diz_geracao_descartada_so_depois_do_descarte(tmp_path: Path) -> N
     Sem ele, quem reclassifica o plano por histórico trata o caminho do dia (que
     nunca teve versão) como novo e o ``sync --from-plan --force`` baixa todo dia.
     """
-    pasta = tmp_path / "estban"
+    pasta = tmp_path / "estban-agencia"
     pasta.mkdir()
-    _arquivo(pasta, "estban_agencia_2023-06@20240201.zip", "2024-02-01")
+    _arquivo(pasta, "estban-agencia_2023-06@20240201.zip", "2024-02-01")
     modelo = _arquivo(pasta, "origem.zip", "2023-10-16")
     corpo = modelo.read_bytes()
     modelo.unlink()
@@ -214,7 +214,7 @@ def test_check_sem_versao_anterior_mantem_o_motivo_do_host(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Sidecar sem arquivo e sem versão anterior (retenção comum) não é descarte."""
-    pasta = tmp_path / "estban"
+    pasta = tmp_path / "estban-agencia"
     pasta.mkdir()
     modelo = _arquivo(pasta, "origem.zip", "2023-10-16")
     corpo = modelo.read_bytes()
@@ -237,9 +237,9 @@ def test_check_sem_versao_anterior_mantem_o_motivo_do_host(
 
 
 def _prepara_geracao(tmp_path: Path, geracao: str) -> bytes:
-    pasta = tmp_path / "estban"
+    pasta = tmp_path / "estban-agencia"
     pasta.mkdir()
-    _arquivo(pasta, "estban_agencia_2023-06@20240201.zip", "2024-02-01")
+    _arquivo(pasta, "estban-agencia_2023-06@20240201.zip", "2024-02-01")
     modelo = _arquivo(pasta, "origem.zip", geracao)
     corpo = modelo.read_bytes()
     modelo.unlink()
@@ -263,7 +263,7 @@ def _sync_estban(
     try:
         res = CliRunner().invoke(
             app,
-            ["sync", "estban", "-o", str(tmp_path), "--summary-json", str(resumo)],
+            ["sync", "estban-agencia", "-o", str(tmp_path), "--summary-json", str(resumo)],
         )
     finally:
         cliente.close()
@@ -294,7 +294,7 @@ def test_sync_geracao_nova_baixa_sem_skipped(
 
 
 def test_download_skip_reason_so_para_geracao_descartada(tmp_path: Path) -> None:
-    vigente = tmp_path / "estban_agencia_2023-06@20240201.zip"
+    vigente = tmp_path / "estban-agencia_2023-06@20240201.zip"
     assert fetcher.download_skip_reason(dict(_ENTRADA), vigente) is None
     with fetcher._descartados_lock:
         fetcher._descartados.add(vigente)

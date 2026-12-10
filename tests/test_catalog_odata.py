@@ -169,7 +169,7 @@ def test_caminho_do_bruto_e_a_pasta_do_dataset_com_carimbo(tmp_path: Path) -> No
     )
     # os grupos antigos seguem como eram
     pix = catalog.list_datasets("pix")[0]
-    assert repo.path_for_entry(pix).name == "pix_municipio_transacoes_2020-11.json"
+    assert repo.path_for_entry(pix).name == "pix-municipio-transacoes_2020-11.json"
 
 
 # --- descoberta (documento do serviço) -----------------------------------------------

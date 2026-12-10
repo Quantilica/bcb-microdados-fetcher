@@ -27,7 +27,7 @@ def test_list_datasets_by_group() -> None:
 
 def test_olinda_groups_entries_are_monthly_functions() -> None:
     pix = list_datasets("pix")
-    assert pix[0]["id"] == "pix_municipio_transacoes_2020_11"
+    assert pix[0]["id"] == "pix-municipio-transacoes_2020-11"
     assert pix[0]["url"] == (
         "https://olinda.bcb.gov.br/olinda/servico/Pix_DadosAbertos/versao/v1/odata/"
         "TransacoesPixPorMunicipio(DataBase=@DataBase)?@DataBase=%27202011%27"
@@ -37,7 +37,7 @@ def test_olinda_groups_entries_are_monthly_functions() -> None:
     # nada de entity set (_TransacoesPixPorMunicipio responde 500)
     assert all("/_" not in e["url"] for e in pix)
 
-    scr = list_datasets("scr_sub_regiao")
+    scr = list_datasets("scr-sub-regiao")
     assert (scr[0]["year"], scr[0]["month"]) == (2006, 1)
     assert scr[0]["url"].endswith(
         "scr_sub_regiao(DataBase=@DataBase)?@DataBase=200601&$top=100000&$format=json"

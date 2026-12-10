@@ -58,7 +58,7 @@ def _fontes(tmp_path: Path) -> tuple[Path, Path, Path]:
 
 
 def _csv_solto(raw: Path, carimbo: str, **kw) -> Path:
-    path = raw / f"estban_agencia_2022-12@{carimbo}.csv"
+    path = raw / f"estban-agencia_2022-12@{carimbo}.csv"
     path.write_bytes(_csv(**kw))
     return path
 
@@ -67,7 +67,7 @@ def _zip(
     raw: Path,
     carimbo: str,
     *,
-    nome: str = "estban_agencia_2022-12",
+    nome: str = "estban-agencia_2022-12",
     membro: str = "202212_ESTBAN_AG.CSV",
     **kw,
 ) -> Path:
@@ -77,7 +77,7 @@ def _zip(
     return path
 
 
-def _parquets(lake: Path, dataset: str = "estban_agencia") -> list[str]:
+def _parquets(lake: Path, dataset: str = "estban-agencia") -> list[str]:
     ds = lake / SOURCE / dataset
     return sorted(p.name for p in ds.rglob("*.parquet"))
 
@@ -106,15 +106,15 @@ def test_csv_solto_que_vira_zip_substitui_o_parquet_antigo(tmp_path: Path) -> No
     _csv_solto(estban, "20230807")
     res = converter.convert(raiz, lake)
     assert (res.converted, res.errors) == (1, [])
-    assert _parquets(lake) == ["estban_agencia_2022-12.parquet"]
+    assert _parquets(lake) == ["estban-agencia_2022-12.parquet"]
     assert _achados(lake, raiz) == {}
 
     # O BCB republica o mesmo mês como ZIP: o CSV antigo deixa de ser o vigente.
     _zip(estban, "20261123")
     res = converter.convert(raiz, lake)
     assert (res.converted, res.errors) == (1, [])
-    assert _parquets(lake) == ["estban_agencia_2022-12__202212_estban_ag.parquet"]
-    ds = lake / SOURCE / "estban_agencia"
+    assert _parquets(lake) == ["estban-agencia_2022-12__202212_estban_ag.parquet"]
+    ds = lake / SOURCE / "estban-agencia"
     assert not check_dataset(ds)
     assert pl.read_parquet(next(ds.rglob("*.parquet"))).height == 2
     assert _achados(lake, raiz) == {}
@@ -122,7 +122,7 @@ def test_csv_solto_que_vira_zip_substitui_o_parquet_antigo(tmp_path: Path) -> No
     # Reexecutar não muda nada nem recria o antigo.
     res = converter.convert(raiz, lake)
     assert (res.converted, res.skipped) == (0, 1)
-    assert _parquets(lake) == ["estban_agencia_2022-12__202212_estban_ag.parquet"]
+    assert _parquets(lake) == ["estban-agencia_2022-12__202212_estban_ag.parquet"]
 
 
 def test_a_auditoria_do_teste_acusa_a_duplicata(
@@ -156,7 +156,7 @@ def test_reexecucao_limpa_o_que_a_execucao_anterior_deixou(
 
     res = converter.convert(raiz, lake)
     assert (res.converted, res.skipped, res.errors) == (0, 1, [])
-    assert _parquets(lake) == ["estban_agencia_2022-12__202212_estban_ag.parquet"]
+    assert _parquets(lake) == ["estban-agencia_2022-12__202212_estban_ag.parquet"]
     assert _achados(lake, raiz) == {}
 
 
@@ -167,7 +167,7 @@ def test_membro_com_erro_impede_a_limpeza_do_bruto(tmp_path: Path) -> None:
     converter.convert(raiz, lake)
     antigo = _parquets(lake)
 
-    path = estban / "estban_agencia_2022-12@20261123.zip"
+    path = estban / "estban-agencia_2022-12@20261123.zip"
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("202212_ESTBAN_AG.CSV", _csv())
         zf.writestr("202212_ESTBAN_AG_2.CSV", b"")  # membro ilegível: erro
@@ -180,13 +180,13 @@ def test_membro_com_erro_impede_a_limpeza_do_bruto(tmp_path: Path) -> None:
         zf.writestr("202212_ESTBAN_AG.CSV", _csv())
     res = converter.convert(raiz, lake)
     assert res.errors == []
-    assert _parquets(lake) == ["estban_agencia_2022-12__202212_estban_ag.parquet"]
+    assert _parquets(lake) == ["estban-agencia_2022-12__202212_estban_ag.parquet"]
 
 
 def test_limpeza_nao_toca_outros_meses_nem_outro_dataset(tmp_path: Path) -> None:
     raiz, estban, lake = _fontes(tmp_path)
     _csv_solto(estban, "20230807")
-    outro = estban / "estban_agencia_2023-01@20231004.csv"
+    outro = estban / "estban-agencia_2023-01@20231004.csv"
     outro.write_bytes(_csv().replace(b"202212", b"202301"))
     converter.convert(raiz, lake)
     assert len(_parquets(lake)) == 2
@@ -194,8 +194,8 @@ def test_limpeza_nao_toca_outros_meses_nem_outro_dataset(tmp_path: Path) -> None
     _zip(estban, "20261123")
     converter.convert(raiz, lake)
     assert _parquets(lake) == [
-        "estban_agencia_2022-12__202212_estban_ag.parquet",
-        "estban_agencia_2023-01.parquet",
+        "estban-agencia_2022-12__202212_estban_ag.parquet",
+        "estban-agencia_2023-01.parquet",
     ]
 
 
@@ -207,8 +207,8 @@ def test_formatos_gemeos_da_mesma_publicacao_ficam_os_dois(tmp_path: Path) -> No
     res = converter.convert(raiz, lake)
     assert res.errors == []
     assert _parquets(lake) == [
-        "estban_agencia_2022-12.parquet",
-        "estban_agencia_2022-12__202212_estban_ag.parquet",
+        "estban-agencia_2022-12.parquet",
+        "estban-agencia_2022-12__202212_estban_ag.parquet",
     ]
     res = converter.convert(raiz, lake)
     assert (res.converted, res.skipped) == (0, 2)
@@ -222,7 +222,7 @@ def test_membro_so_com_cabecalho_vira_parquet_vazio_e_cobre_o_bruto(
     raiz, estban, lake = _fontes(tmp_path)
     _zip(estban, "20240322")
     converter.convert(raiz, lake)
-    ds = lake / SOURCE / "estban_agencia"
+    ds = lake / SOURCE / "estban-agencia"
     (cheio,) = ds.rglob("*.parquet")
     assert pl.read_parquet(cheio).height == 2
 
@@ -241,8 +241,8 @@ def test_membro_so_com_cabecalho_vira_parquet_vazio_e_cobre_o_bruto(
 def test_parquet_vazio_tem_o_esquema_do_cheio(tmp_path: Path, municipio: bool) -> None:
     """Mesmos nomes e tipos com e sem linhas: Polars e DuckDB leem a pasta junta."""
     raiz, estban, lake = _fontes(tmp_path)
-    dataset = "estban_municipio" if municipio else "estban_agencia"
-    prefixo = "estban_municipio" if municipio else "estban_agencia"
+    dataset = "estban-municipio" if municipio else "estban-agencia"
+    prefixo = "estban-municipio" if municipio else "estban-agencia"
     membro = "202212_ESTBAN.CSV" if municipio else "202212_ESTBAN_AG.CSV"
     # Um mês com linhas e outro (mesma pasta de dataset) só com o cabeçalho.
     for nome, mes, linhas in (
@@ -282,7 +282,7 @@ def test_membro_vazio_usa_o_nome_do_bruto_quando_o_membro_nao_tem_data(
     _zip(estban, "20261123", membro="ESTBAN_AG.CSV", com_linhas=False)
     res = converter.convert(raiz, lake)
     assert res.errors == []
-    ds = lake / SOURCE / "estban_agencia"
+    ds = lake / SOURCE / "estban-agencia"
     (vazio,) = ds.rglob("*.parquet")
     assert vazio.parent == ds / "ano=2022" / "mes=12"  # do nome do bruto
 
@@ -292,7 +292,7 @@ def test_membro_vazio_sem_data_em_lugar_nenhum_e_erro(tmp_path: Path) -> None:
     _zip(
         estban,
         "20261123",
-        nome="estban_agencia_historico",
+        nome="estban-agencia_historico",
         membro="ESTBAN_AG.CSV",
         com_linhas=False,
     )

@@ -15,8 +15,8 @@ def test_converter_metadata() -> None:
     assert converter.source_id == "bcb-microdados"
     datasets = converter.datasets()
     assert "scr" in datasets
-    assert "estban_municipio" in datasets
-    assert "estban_agencia" in datasets
+    assert "estban-municipio" in datasets
+    assert "estban-agencia" in datasets
     assert "cosif" in datasets
 
 
@@ -106,7 +106,7 @@ def test_convert_estban_long_format(tmp_path: Path) -> None:
     assert not res.errors
 
     # Verify município
-    ds_mun = lake_dir / "bcb-microdados" / "estban_municipio"
+    ds_mun = lake_dir / "bcb-microdados" / "estban-municipio"
     errors_mun = check_dataset(ds_mun)
     assert not errors_mun, f"check_dataset errors mun: {errors_mun}"
     (part_mun,) = list((ds_mun / "ano=2024" / "mes=6").glob("*.parquet"))
@@ -131,7 +131,7 @@ def test_convert_estban_long_format(tmp_path: Path) -> None:
     assert df_mun["cnpj"][0] == "00000000"
 
     # Verify agência
-    ds_ag = lake_dir / "bcb-microdados" / "estban_agencia"
+    ds_ag = lake_dir / "bcb-microdados" / "estban-agencia"
     errors_ag = check_dataset(ds_ag)
     assert not errors_ag, f"check_dataset errors ag: {errors_ag}"
     (part_ag,) = list((ds_ag / "ano=2024" / "mes=6").glob("*.parquet"))
@@ -285,7 +285,7 @@ def test_estban_zip_tres_membros(tmp_path: Path) -> None:
     res = converter.convert(tmp_path / "raw", lake)
     assert not res.errors
     assert res.converted == 3
-    df = _rows(lake / "bcb-microdados" / "estban_municipio")
+    df = _rows(lake / "bcb-microdados" / "estban-municipio")
     assert sorted(df["valor"].to_list()) == [1, 2, 3]
     assert "BANCO S\xc3O" in df["nome_instituicao"].to_list()
 
@@ -432,15 +432,15 @@ def _stage(tmp_path: Path, group: str, name: str, fixture: str) -> Path:
 def test_pix_municipio_transacoes_lake(tmp_path: Path) -> None:
     raw = _stage(
         tmp_path,
-        "pix_municipio_transacoes",
-        "pix_municipio_transacoes_2025-09.json",
+        "pix-municipio-transacoes",
+        "pix-municipio-transacoes_2025-09.json",
         "pix_municipio_202509.json",
     )
     lake = tmp_path / "lake"
     res = converter.convert(raw, lake)
     assert (res.converted, res.errors) == (1, [])
 
-    dataset_dir = lake / "bcb-microdados" / "pix_municipio_transacoes"
+    dataset_dir = lake / "bcb-microdados" / "pix-municipio-transacoes"
     assert check_dataset(dataset_dir) == []
     assert (dataset_dir / "ano=2025" / "mes=9").exists() or (
         dataset_dir / "ano=2025" / "mes=09"
@@ -462,16 +462,16 @@ def test_pix_municipio_transacoes_lake(tmp_path: Path) -> None:
 def test_scr_sub_regiao_is_not_taken_by_scr_converter(tmp_path: Path) -> None:
     raw = _stage(
         tmp_path,
-        "scr_sub_regiao",
-        "scr_sub_regiao_2020-12.json",
-        "scr_sub_regiao_202012.json",
+        "scr-sub-regiao",
+        "scr-sub-regiao_2020-12.json",
+        "scr-sub-regiao_202012.json",
     )
     lake = tmp_path / "lake"
     res = converter.convert(raw, lake)
     assert (res.converted, res.errors) == (1, [])
     assert not (lake / "bcb-microdados" / "scr").exists()
 
-    dataset_dir = lake / "bcb-microdados" / "scr_sub_regiao"
+    dataset_dir = lake / "bcb-microdados" / "scr-sub-regiao"
     assert check_dataset(dataset_dir) == []
     df = pl.read_parquet(next(dataset_dir.rglob("*.parquet")))
     assert df.schema["sub_regiao"] == pl.String
@@ -483,32 +483,32 @@ def test_scr_sub_regiao_is_not_taken_by_scr_converter(tmp_path: Path) -> None:
 def test_scr_sub_regiao_risco_descontinuado_fica_nulo_ou_nd(tmp_path: Path) -> None:
     raw = _stage(
         tmp_path,
-        "scr_sub_regiao",
-        "scr_sub_regiao_2026-09.json",
-        "scr_sub_regiao_202609.json",
+        "scr-sub-regiao",
+        "scr-sub-regiao_2026-09.json",
+        "scr-sub-regiao_202609.json",
     )
     res = converter.convert(raw, tmp_path / "lake")
     assert (res.converted, res.errors) == (1, [])
     df = pl.read_parquet(
         next(
-            (tmp_path / "lake" / "bcb-microdados" / "scr_sub_regiao").rglob("*.parquet")
+            (tmp_path / "lake" / "bcb-microdados" / "scr-sub-regiao").rglob("*.parquet")
         )
     )
     assert set(df["risco"].to_list()) == {"N/D"}
 
 
 def test_olinda_json_vazio_e_pulado_sem_erro(tmp_path: Path) -> None:
-    raw = tmp_path / "raw" / "scr_sub_regiao"
+    raw = tmp_path / "raw" / "scr-sub-regiao"
     raw.mkdir(parents=True)
-    (raw / "scr_sub_regiao_2026-10.json").write_text('{"value": []}')
+    (raw / "scr-sub-regiao_2026-10.json").write_text('{"value": []}')
     res = converter.convert(tmp_path / "raw", tmp_path / "lake")
     assert (res.converted, res.skipped, res.errors) == (0, 1, [])
 
 
 def test_olinda_json_sem_value_ou_multi_mes_e_erro(tmp_path: Path) -> None:
-    raw = tmp_path / "raw" / "pix_municipio_transacoes"
+    raw = tmp_path / "raw" / "pix-municipio-transacoes"
     raw.mkdir(parents=True)
-    (raw / "pix_municipio_transacoes_2025-09.json").write_text("{}")
+    (raw / "pix-municipio-transacoes_2025-09.json").write_text("{}")
     res = converter.convert(tmp_path / "raw", tmp_path / "lake")
     assert res.converted == 0 and len(res.errors) == 1
     assert "sem linhas" in res.errors[0]
@@ -516,7 +516,7 @@ def test_olinda_json_sem_value_ou_multi_mes_e_erro(tmp_path: Path) -> None:
     multi = (FIX / "pix_municipio_202509.json").read_text()
     rows = __import__("json").loads(multi)
     rows["value"][0]["AnoMes"] = 202510
-    (raw / "pix_municipio_transacoes_2025-09.json").write_text(
+    (raw / "pix-municipio-transacoes_2025-09.json").write_text(
         __import__("json").dumps(rows)
     )
     res = converter.convert(tmp_path / "raw", tmp_path / "lake", force=True)

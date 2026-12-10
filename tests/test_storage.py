@@ -24,7 +24,7 @@ def test_path_for_entry_fallback_timestamp() -> None:
 def test_olinda_entry_has_stable_unstamped_name(tmp_path) -> None:
     from bcb_microdados_fetcher.catalog import list_datasets
 
-    entry = list_datasets("pix_municipio_transacoes")[0]
+    entry = list_datasets("pix-municipio-transacoes")[0]
     a = DataRepository(tmp_path).path_for_entry(entry, last_modified=None)
     b = DataRepository(tmp_path).path_for_entry(
         entry, last_modified=__import__("datetime").date(2030, 1, 1)
@@ -33,6 +33,6 @@ def test_olinda_entry_has_stable_unstamped_name(tmp_path) -> None:
         a
         == b
         == tmp_path
-        / "pix_municipio_transacoes"
-        / ("pix_municipio_transacoes_2020-11.json")
+        / "pix-municipio-transacoes"
+        / ("pix-municipio-transacoes_2020-11.json")
     )
