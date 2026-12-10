@@ -43,14 +43,16 @@ def _csv(com_linhas: bool = True, *, municipio: bool = False) -> bytes:
     return (cab + (linha if com_linhas else "")).encode("latin-1")
 
 
-def _fontes(tmp_path: Path) -> tuple[Path, Path, Path]:
-    """``(raiz do bruto, pasta estban, lake)``: ``raw/bcb-microdados/estban``.
+def _fontes(
+    tmp_path: Path, dataset: str = "estban-agencia"
+) -> tuple[Path, Path, Path]:
+    """``(raiz do bruto, pasta do dataset, lake)``: ``raw/bcb-microdados/<dataset>``.
 
     A auditoria lê ``<fonte>/<pasta>/arquivo``: com o bruto fora de
     ``bcb-microdados`` ela não vê nada e o teste passaria à toa.
     """
     raiz = tmp_path / "raw"
-    estban = raiz / SOURCE / "estban"
+    estban = raiz / SOURCE / dataset
     estban.mkdir(parents=True)
     lake = tmp_path / "lake"
     lake.mkdir()
@@ -188,8 +190,15 @@ def test_limpeza_nao_toca_outros_meses_nem_outro_dataset(tmp_path: Path) -> None
     _csv_solto(estban, "20230807")
     outro = estban / "estban-agencia_2023-01@20231004.csv"
     outro.write_bytes(_csv().replace(b"202212", b"202301"))
+    # outro dataset, na própria pasta: mesmo mês, nome de arquivo de mesmo formato
+    pasta_mun = raiz / SOURCE / "estban-municipio"
+    pasta_mun.mkdir()
+    (pasta_mun / "estban-municipio_2022-12@20230807.csv").write_bytes(
+        _csv(municipio=True)
+    )
     converter.convert(raiz, lake)
     assert len(_parquets(lake)) == 2
+    assert _parquets(lake, "estban-municipio") == ["estban-municipio_2022-12.parquet"]
 
     _zip(estban, "20261123")
     converter.convert(raiz, lake)
@@ -197,6 +206,7 @@ def test_limpeza_nao_toca_outros_meses_nem_outro_dataset(tmp_path: Path) -> None
         "estban-agencia_2022-12__202212_estban_ag.parquet",
         "estban-agencia_2023-01.parquet",
     ]
+    assert _parquets(lake, "estban-municipio") == ["estban-municipio_2022-12.parquet"]
 
 
 def test_formatos_gemeos_da_mesma_publicacao_ficam_os_dois(tmp_path: Path) -> None:
@@ -240,9 +250,9 @@ def test_membro_so_com_cabecalho_vira_parquet_vazio_e_cobre_o_bruto(
 @pytest.mark.parametrize("municipio", [False, True])
 def test_parquet_vazio_tem_o_esquema_do_cheio(tmp_path: Path, municipio: bool) -> None:
     """Mesmos nomes e tipos com e sem linhas: Polars e DuckDB leem a pasta junta."""
-    raiz, estban, lake = _fontes(tmp_path)
     dataset = "estban-municipio" if municipio else "estban-agencia"
-    prefixo = "estban-municipio" if municipio else "estban-agencia"
+    raiz, estban, lake = _fontes(tmp_path, dataset)
+    prefixo = dataset
     membro = "202212_ESTBAN.CSV" if municipio else "202212_ESTBAN_AG.CSV"
     # Um mês com linhas e outro (mesma pasta de dataset) só com o cabeçalho.
     for nome, mes, linhas in (

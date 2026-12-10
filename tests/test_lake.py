@@ -45,7 +45,7 @@ def test_convert_scr_secrecy(tmp_path: Path) -> None:
         "2024-01-01;RJ;Bancos;PJ;Comercio;Medio;Capital Giro;Normal;Livre;"
         "Pos;12;25000,00\n"
     )
-    zip_path = raw_dir / "scrdata_2024@20261101.zip"
+    zip_path = raw_dir / "scr_2024@20261101.zip"
     with zipfile.ZipFile(zip_path, "w") as zf:
         zf.writestr("scrdata_202401.csv", csv_text.encode("utf-8-sig"))
 
@@ -66,8 +66,10 @@ def test_convert_scr_secrecy(tmp_path: Path) -> None:
 
 def test_convert_estban_long_format(tmp_path: Path) -> None:
     """Test ESTBAN conversion to long format and agency apostrophe stripping."""
-    raw_dir = tmp_path / "raw" / "estban"
-    raw_dir.mkdir(parents=True)
+    raw_mun = tmp_path / "raw" / "estban-municipio"
+    raw_ag = tmp_path / "raw" / "estban-agencia"
+    raw_mun.mkdir(parents=True)
+    raw_ag.mkdir(parents=True)
     lake_dir = tmp_path / "lake"
     lake_dir.mkdir()
 
@@ -84,7 +86,7 @@ def test_convert_estban_long_format(tmp_path: Path) -> None:
         "202406;00000000;BANCO DO BRASIL;7388;SAO PAULO   ;SP;3550308;12;11;"
         "50000;12000;7;9\n"
     )
-    zip_mun = raw_dir / "202406_ESTBAN@20261101.zip"
+    zip_mun = raw_mun / "estban-municipio_2024-06@20261101.zip"
     with zipfile.ZipFile(zip_mun, "w") as zf:
         zf.writestr("202406_ESTBAN.csv", csv_mun.encode("latin-1"))
 
@@ -97,11 +99,11 @@ def test_convert_estban_long_format(tmp_path: Path) -> None:
         "202406;00000000;BANCO DO BRASIL;'00000000517569;7388;SAO PAULO;SP;"
         "3550308;25000\n"
     )
-    zip_ag = raw_dir / "202406_ESTBAN_AG@20261101.zip"
+    zip_ag = raw_ag / "estban-agencia_2024-06@20261101.zip"
     with zipfile.ZipFile(zip_ag, "w") as zf:
         zf.writestr("202406_ESTBAN_AG.csv", csv_ag.encode("latin-1"))
 
-    res = converter.convert(raw_dir.parent, lake_dir)
+    res = converter.convert(raw_mun.parent, lake_dir)
     assert res.converted == 2
     assert not res.errors
 
@@ -236,7 +238,7 @@ def _scr_csv(mes: int, n: int = 2, extra: str = "") -> bytes:
 def test_scr_zip_tres_membros_preserva_todas_as_linhas(tmp_path: Path) -> None:
     raw = tmp_path / "raw" / "scr"
     raw.mkdir(parents=True)
-    with zipfile.ZipFile(raw / "scrdata_2024@20261101.zip", "w") as zf:
+    with zipfile.ZipFile(raw / "scr_2024@20261101.zip", "w") as zf:
         for mes in (1, 2, 3):
             zf.writestr(f"scrdata_2024{mes:02d}.csv", _scr_csv(mes))
     lake = tmp_path / "lake"
@@ -256,7 +258,7 @@ def test_scr_membros_na_mesma_particao_nao_se_pulam(tmp_path: Path) -> None:
     """Dois membros do mesmo ano/mes (mesma particao) precisam coexistir."""
     raw = tmp_path / "raw" / "scr"
     raw.mkdir(parents=True)
-    with zipfile.ZipFile(raw / "scrdata_2024@20261101.zip", "w") as zf:
+    with zipfile.ZipFile(raw / "scr_2024@20261101.zip", "w") as zf:
         zf.writestr("parte_a.csv", _scr_csv(1, 2, "a"))
         zf.writestr("parte_b.csv", _scr_csv(1, 3, "b"))
         zf.writestr("parte_c.csv", _scr_csv(1, 4, "c"))
@@ -269,9 +271,9 @@ def test_scr_membros_na_mesma_particao_nao_se_pulam(tmp_path: Path) -> None:
 
 
 def test_estban_zip_tres_membros(tmp_path: Path) -> None:
-    raw = tmp_path / "raw" / "estban"
+    raw = tmp_path / "raw" / "estban-municipio"
     raw.mkdir(parents=True)
-    with zipfile.ZipFile(raw / "2024_ESTBAN@20261101.zip", "w") as zf:
+    with zipfile.ZipFile(raw / "estban-municipio_2024@20261101.zip", "w") as zf:
         for mes in (1, 2, 3):
             csv = (
                 "ESTBAN\nData: x\n"
@@ -393,7 +395,7 @@ def test_scr_byte_invalido_vira_erro_e_nao_substitui(tmp_path: Path) -> None:
     raw = tmp_path / "raw" / "scr"
     raw.mkdir(parents=True)
     ruim = b"data_base;uf;numero_de_operacoes\n2024-02-01;S\xc3;1\n"
-    with zipfile.ZipFile(raw / "scrdata_2024@20261101.zip", "w") as zf:
+    with zipfile.ZipFile(raw / "scr_2024@20261101.zip", "w") as zf:
         zf.writestr("scrdata_202401.csv", _scr_csv(1))
         zf.writestr("scrdata_202402.csv", ruim)
     lake = tmp_path / "lake"
@@ -411,7 +413,7 @@ def test_leitura_nao_carrega_o_membro_inteiro(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setattr(zipfile.ZipFile, "read", _proibido)
     raw = tmp_path / "raw" / "scr"
     raw.mkdir(parents=True)
-    with zipfile.ZipFile(raw / "scrdata_2024@20261101.zip", "w") as zf:
+    with zipfile.ZipFile(raw / "scr_2024@20261101.zip", "w") as zf:
         zf.writestr("scrdata_202401.csv", _scr_csv(1))
     lake = tmp_path / "lake"
     lake.mkdir()
@@ -464,7 +466,7 @@ def test_scr_sub_regiao_is_not_taken_by_scr_converter(tmp_path: Path) -> None:
         tmp_path,
         "scr-sub-regiao",
         "scr-sub-regiao_2020-12.json",
-        "scr-sub-regiao_202012.json",
+        "scr_sub_regiao_202012.json",
     )
     lake = tmp_path / "lake"
     res = converter.convert(raw, lake)
@@ -485,7 +487,7 @@ def test_scr_sub_regiao_risco_descontinuado_fica_nulo_ou_nd(tmp_path: Path) -> N
         tmp_path,
         "scr-sub-regiao",
         "scr-sub-regiao_2026-09.json",
-        "scr-sub-regiao_202609.json",
+        "scr_sub_regiao_202609.json",
     )
     res = converter.convert(raw, tmp_path / "lake")
     assert (res.converted, res.errors) == (1, [])

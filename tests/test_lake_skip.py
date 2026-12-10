@@ -84,10 +84,10 @@ def _scr_bruto(tmp_path: Path) -> Path:
     raw = tmp_path / "raw"
     pasta = raw / "scr"
     pasta.mkdir(parents=True)
-    with zipfile.ZipFile(pasta / "scrdata_2024@20261101.zip", "w") as zf:
+    with zipfile.ZipFile(pasta / "scr_2024@20261101.zip", "w") as zf:
         zf.writestr("scrdata_202401.csv", _scr_csv(1))
         zf.writestr("scrdata_202402.csv", _scr_csv(2))
-    (pasta / "scrdata_202403@20261101.csv").write_bytes(_scr_csv(3))
+    (pasta / "scr_2024-03@20261101.csv").write_bytes(_scr_csv(3))
     _sidecars(raw)
     return raw
 
@@ -113,8 +113,8 @@ def test_scr_csv_novo_e_zip_alterado_convertem(
 ) -> None:
     raw, lake = _scr_bruto(tmp_path), tmp_path / "lake"
     converter.convert(raw, lake, datasets=["scr"])
-    (raw / "scr" / "scrdata_202403@20261201.csv").write_bytes(_scr_csv(3, "9,99"))
-    (raw / "scr" / "scrdata_202404@20261201.csv").write_bytes(_scr_csv(4))
+    (raw / "scr" / "scr_2024-03@20261201.csv").write_bytes(_scr_csv(3, "9,99"))
+    (raw / "scr" / "scr_2024-04@20261201.csv").write_bytes(_scr_csv(4))
 
     leituras.clear()
     res = converter.convert(raw, lake, datasets=["scr"])
@@ -122,8 +122,8 @@ def test_scr_csv_novo_e_zip_alterado_convertem(
     assert not res.errors, res.errors
     assert res.converted == 2 and res.skipped == 2
     assert sorted(v for v in leituras if v.startswith("_member")) == [
-        "_member_as_utf8:scrdata_202403@20261201.csv",
-        "_member_as_utf8:scrdata_202404@20261201.csv",
+        "_member_as_utf8:scr_2024-03@20261201.csv",
+        "_member_as_utf8:scr_2024-04@20261201.csv",
     ]
 
 
@@ -153,11 +153,14 @@ ESTBAN_AG = (
 
 def _estban_bruto(tmp_path: Path) -> Path:
     raw = tmp_path / "raw"
-    pasta = raw / "estban"
-    pasta.mkdir(parents=True)
-    for nome, texto in (("202406_ESTBAN", ESTBAN_MUN), ("202406_ESTBAN_AG", ESTBAN_AG)):
-        with zipfile.ZipFile(pasta / f"{nome}@20261101.zip", "w") as zf:
-            zf.writestr(f"{nome}.csv", texto.encode("latin-1"))
+    for dataset, membro, texto in (
+        ("estban-municipio", "202406_ESTBAN", ESTBAN_MUN),
+        ("estban-agencia", "202406_ESTBAN_AG", ESTBAN_AG),
+    ):
+        pasta = raw / dataset
+        pasta.mkdir(parents=True)
+        with zipfile.ZipFile(pasta / f"{dataset}_2024-06@20261101.zip", "w") as zf:
+            zf.writestr(f"{membro}.csv", texto.encode("latin-1"))
     _sidecars(raw)
     return raw
 
@@ -333,7 +336,7 @@ def test_parquet_com_a_chave_do_zip_nao_da_o_zip_por_convertido(
 ) -> None:
     """Layout antigo: um Parquet com a chave do ZIP e o sha256 dele não pula o ZIP."""
     raw, lake = _scr_bruto(tmp_path), tmp_path / "lake"
-    zip_ = raw / "scr" / "scrdata_2024@20261101.zip"
+    zip_ = raw / "scr" / "scr_2024@20261101.zip"
     writer = LakeWriter(
         lake / "bcb-microdados" / "scr",
         DatasetDescriptor(
@@ -374,7 +377,7 @@ def test_sha256_com_erro_de_es_no_csv_solto_vira_erro_da_tarefa(
 
     res = converter.convert(raw, lake, datasets=["scr"])  # não levanta
 
-    assert any("scrdata_202403" in e for e in res.errors)
+    assert any("scr_2024-03" in e for e in res.errors)
     assert res.skipped == 2  # os membros do ZIP seguem pulados
 
 

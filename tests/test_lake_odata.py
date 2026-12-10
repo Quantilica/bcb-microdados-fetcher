@@ -287,8 +287,8 @@ def test_inventario_lista_o_que_o_build_do_lake_deve_ver(raw: Path) -> None:
     (
         raw / "expectativas-selic" / f"{_nome('expectativas-selic', 2026)}.tmp"
     ).write_bytes(b"x")
-    antigo = raw / "scr" / "scrdata_2023@20240101.zip"
-    novo = raw / "scr" / "scrdata_2023@20250101.zip"
+    antigo = raw / "scr" / "scr_2023@20240101.zip"
+    novo = raw / "scr" / "scr_2023@20250101.zip"
     outro = raw / "estban-agencia" / "estban-agencia_2025-01@20250301.zip"
     pix = raw / "pix-municipio-transacoes" / "pix-municipio-transacoes_2025-09.json"
     cosif = raw / "cosif" / "cosif_bancos_2025-01@20250301.zip"
