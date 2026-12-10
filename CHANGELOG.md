@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.8.0] - 2026-12-09
+
 ### Adicionado
 
 - Teste da falta do extra `analysis` no `convert`.

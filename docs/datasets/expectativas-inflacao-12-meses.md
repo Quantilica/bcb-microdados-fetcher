@@ -24,7 +24,7 @@ dataset:
   eras:
     - {desde: 2014-01, mudanca: "desde 2014-01-02 a fonte informa `numero_respondentes` e publica `base_calculo` = 1 além de 0"}
   revisado_em: 2026-12-09
-  versao_fetcher: 0.7.2
+  versao_fetcher: 0.8.0
 ---
 
 # Focus: expectativas de inflação nos próximos 12 meses
@@ -56,7 +56,7 @@ Estatísticas diárias das expectativas das instituições para a inflação acu
 | Dados pessoais | nenhum |
 | Eras | 2014-01: desde 2014-01-02 a fonte informa `numero_respondentes` e publica `base_calculo` = 1 além de 0 |
 | Revisado em | 2026-12-09 |
-| Versão do fetcher | 0.7.2 |
+| Versão do fetcher | 0.8.0 |
 
 ## Origem e coleta
 

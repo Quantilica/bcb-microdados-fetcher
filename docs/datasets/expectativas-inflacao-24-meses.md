@@ -23,7 +23,7 @@ dataset:
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-12-09
-  versao_fetcher: 0.7.2
+  versao_fetcher: 0.8.0
 ---
 
 # Focus: expectativas de inflação do 13º ao 24º mês
@@ -55,7 +55,7 @@ Estatísticas diárias das expectativas das instituições para a inflação acu
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-12-09 |
-| Versão do fetcher | 0.7.2 |
+| Versão do fetcher | 0.8.0 |
 
 ## Origem e coleta
 

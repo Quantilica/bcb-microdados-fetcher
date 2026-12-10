@@ -1,6 +1,6 @@
 [project]
 name = "bcb-microdados-fetcher"
-version = "0.7.2"
+version = "0.8.0"
 description = "Coletor e conversor Lake Hive de dados abertos do Banco Central (SCR, ESTBAN, COSIF, Pix, expectativas do Focus e taxas de juros)"
 readme = "README.md"
 authors = [

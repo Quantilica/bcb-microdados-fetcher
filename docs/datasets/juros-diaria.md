@@ -20,7 +20,7 @@ dataset:
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-12-09
-  versao_fetcher: 0.7.2
+  versao_fetcher: 0.8.0
 ---
 
 # Taxas de juros: ranking diário por instituição
@@ -52,7 +52,7 @@ Taxas médias de juros por instituição financeira em janelas móveis de 5 dias
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-12-09 |
-| Versão do fetcher | 0.7.2 |
+| Versão do fetcher | 0.8.0 |
 
 ## Origem e coleta
 

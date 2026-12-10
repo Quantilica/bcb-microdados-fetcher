@@ -16,7 +16,7 @@ dataset:
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-12-09
-  versao_fetcher: 0.7.2
+  versao_fetcher: 0.8.0
 ---
 
 # Focus: datas de referência dos rankings Top 5
@@ -48,7 +48,7 @@ Tabela de apoio do Focus: para cada indicador e período (mês de referência ou
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-12-09 |
-| Versão do fetcher | 0.7.2 |
+| Versão do fetcher | 0.8.0 |
 
 ## Origem e coleta
 
