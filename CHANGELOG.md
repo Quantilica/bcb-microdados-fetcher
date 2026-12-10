@@ -24,6 +24,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - **Regra de renomeação do bruto** (`bcb_microdados_fetcher.renomeacoes.renomear`, ponto de entrada `quantilica.renomeacoes`). Recebe o caminho relativo à raiz do bruto e devolve o caminho novo: `bcb-microdados/estban/estban_agencia_1988-07@20230810.zip` vira `bcb-microdados/estban-agencia/estban-agencia_1988-07@20230810.zip`, e o mesmo para `estban_municipio`, `pix_municipio_transacoes`, `scr_sub_regiao` e `scrdata_*`. Não inventa carimbo (arquivo sem `@carimbo` segue sem, o existente é mantido), é idempotente (nome novo devolve `None`), aceita o caminho do sidecar `.manifest.json`, que segue o arquivo, e levanta `ValueError` para nome fora do padrão sob uma pasta antiga, em vez de adivinhar.
 - Testes da regra com nomes reais e, com `BCB_MICRODADOS_RAW_DIR` apontando para o bruto, uma verificação de todos os arquivos das pastas antigas (nenhum erro, regra idempotente, nenhum destino repetido, nome novo válido pela norma de identificadores).
 
+### Corrigido
+
+- `lake`: os meses do COSIF sem nenhuma linha de dados não geram Parquet por não terem o que converter: os publicados só com cabeçalho (consórcios de 1988-07 a 1991-08, 38 arquivos, e cooperativas de 1988-07 a 1988-11, 5 arquivos) e os de 2009 a 2017 cujo CSV traz só a linha "NAO EXISTE DADOS PARA ESTE SEGMENTO" (no acervo atual são 218 arquivos ao todo, de consórcios, liquidação, conglomerados e cooperativas). Antes ficavam sem Parquet e sem motivo, e a auditoria do lake os acusava; agora o `inventory()` declara cada um como ignorado com o motivo `vazio`, sem alterar o que já era convertido. Exige `quantilica-core` com o motivo `vazio` (release do núcleo antes deste).
+
 ## [0.8.0] - 2026-12-09
 
 ### Adicionado
