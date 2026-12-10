@@ -50,9 +50,13 @@ except ImportError as exc:
 
 from .constants import (
     COSIF_SEGMENTOS,
+    ESTBAN_DATASETS,
     EXPECTATIVAS_DATASETS,
     JUROS_DATASETS,
     OLINDA_ODATA_DATASETS,
+    PIX_DATASET,
+    SCR_DATASET,
+    SCR_SUBREGIAO_DATASET,
     OlindaDataset,
     moeda_for_date,
 )
@@ -63,17 +67,15 @@ SOURCE_ID = "bcb-microdados"
 #: pasta do bruto de cada um tem o mesmo nome (o grupo do ``sync``).
 ODATA_DATASETS = tuple(d.dataset for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS))
 DATASETS = [
-    "scr",
-    "estban_municipio",
-    "estban_agencia",
+    SCR_DATASET,
+    *ESTBAN_DATASETS,
     "cosif",
-    "pix_municipio_transacoes",
-    "scr_sub_regiao",
+    PIX_DATASET,
+    SCR_SUBREGIAO_DATASET,
     *ODATA_DATASETS,
 ]
-#: datasets Olinda (JSON mensal); identificados pelo diretório do grupo, exato,
-#: porque ``scr_sub_regiao`` contém "scr" e não pode cair no conversor do SCR.data.
-OLINDA_DATASETS = ("pix_municipio_transacoes", "scr_sub_regiao")
+#: datasets Olinda (JSON mensal); identificados pelo diretório do grupo, exato.
+OLINDA_DATASETS = (PIX_DATASET, SCR_SUBREGIAO_DATASET)
 
 
 def _norm_col(col_name: str) -> str:
@@ -107,9 +109,8 @@ logger = logging.getLogger(__name__)
 # Encoding declarado por dataset (igual em todos os membros do ZIP). Decodificacao
 # estrita: byte invalido vira erro contado do membro, nunca U+FFFD.
 ENCODINGS = {
-    "scr": "utf-8",
-    "estban_municipio": "latin-1",
-    "estban_agencia": "latin-1",
+    SCR_DATASET: "utf-8",
+    **dict.fromkeys(ESTBAN_DATASETS, "latin-1"),
     "cosif": "cp1252",
 }
 #: Particao do cosif: um Parquet por segmento e mes (``write_group``).
@@ -120,7 +121,7 @@ COSIF_PARTITION_KEYS = ["segmento", "ano", "mes"]
 #: build sem mudança só confere sha256 e versões, nunca recalcula o destino.
 COSIF_CONTRACT_VERSION = 1
 COSIF_CONVERTER_VERSION = "1"
-#: Revisão do layout de ``scr``, ``estban_*`` e dos datasets do Olinda (um Parquet
+#: Revisão do layout de ``scr``, ``estban-*`` e dos datasets do Olinda (um Parquet
 #: por membro ou arquivo). O rodapé desses Parquets só guarda o sha256 do bruto,
 #: então a regra que deriva a partição (``ano``/``mes``) dos dados, do nome ou de
 #: ``data_base`` não é conferida pelo build sem mudança. Suba esta constante
@@ -472,7 +473,7 @@ def _read_olinda(path: Path, dataset: str) -> tuple[pl.DataFrame, dict[str, int]
     if not isinstance(rows, list) or not rows:
         raise ValueError("JSON do Olinda sem linhas em 'value'")
     df = pl.DataFrame(rows, infer_schema_length=None)
-    if dataset == "pix_municipio_transacoes":
+    if dataset == PIX_DATASET:
         period_col = "AnoMes"
         df = df.with_columns(
             pl.col("Municipio_Ibge").cast(pl.String).str.zfill(7),
@@ -614,13 +615,8 @@ def _dataset_do_bruto(raw_file: Path) -> str | None:
     if parent in OLINDA_ODATA_DATASETS:
         achado = _odata_do_arquivo(raw_file)
         return achado[0].dataset if achado else None
-    if parent in OLINDA_DATASETS:
+    if parent in OLINDA_DATASETS or parent == SCR_DATASET or parent in ESTBAN_DATASETS:
         return parent
-    if "scr" in fname or "scr" in parent or "scrdata" in fname:
-        return "scr"
-    if "estban" in fname or "estban" in parent:
-        agencia = "agencia" in fname or "_ag" in fname
-        return "estban_agencia" if agencia else "estban_municipio"
     if (
         "cosif" in fname
         or "cosif" in parent
@@ -666,7 +662,7 @@ class BcbMicrodadosLakeConverter:
                     DatasetDescriptor(
                         source_id=self.source_id,
                         dataset_id=olinda_ds,
-                        alias=olinda_ds,
+                        alias=_alias(olinda_ds),
                         partition_keys=["ano", "mes"],
                         partition_types=partition_types_for(["ano", "mes"]),
                     ),
@@ -686,42 +682,19 @@ class BcbMicrodadosLakeConverter:
                     ),
                     force=force,
                 )
-        if "scr" in target_datasets:
-            writers["scr"] = LakeWriter(
-                lake_path / self.source_id / "scr",
-                DatasetDescriptor(
-                    source_id=self.source_id,
-                    dataset_id="scr",
-                    alias="scr",
-                    partition_keys=["ano", "mes"],
-                    partition_types=partition_types_for(["ano", "mes"]),
-                ),
-                force=force,
-            )
-        if "estban_municipio" in target_datasets:
-            writers["estban_municipio"] = LakeWriter(
-                lake_path / self.source_id / "estban_municipio",
-                DatasetDescriptor(
-                    source_id=self.source_id,
-                    dataset_id="estban_municipio",
-                    alias="estban_municipio",
-                    partition_keys=["ano", "mes"],
-                    partition_types=partition_types_for(["ano", "mes"]),
-                ),
-                force=force,
-            )
-        if "estban_agencia" in target_datasets:
-            writers["estban_agencia"] = LakeWriter(
-                lake_path / self.source_id / "estban_agencia",
-                DatasetDescriptor(
-                    source_id=self.source_id,
-                    dataset_id="estban_agencia",
-                    alias="estban_agencia",
-                    partition_keys=["ano", "mes"],
-                    partition_types=partition_types_for(["ano", "mes"]),
-                ),
-                force=force,
-            )
+        for mensal_ds in (SCR_DATASET, *ESTBAN_DATASETS):
+            if mensal_ds in target_datasets:
+                writers[mensal_ds] = LakeWriter(
+                    lake_path / self.source_id / mensal_ds,
+                    DatasetDescriptor(
+                        source_id=self.source_id,
+                        dataset_id=mensal_ds,
+                        alias=_alias(mensal_ds),
+                        partition_keys=["ano", "mes"],
+                        partition_types=partition_types_for(["ano", "mes"]),
+                    ),
+                    force=force,
+                )
         if "cosif" in target_datasets:
             writers["cosif"] = LakeWriter(
                 lake_path / self.source_id / "cosif",
@@ -764,20 +737,18 @@ class BcbMicrodadosLakeConverter:
             # 0a. Focus e taxas de juros (JSON por conjunto e ano): pasta do dataset
             if parent in OLINDA_ODATA_DATASETS:
                 self._convert_odata(raw_file, writers, res)
-            # 0. Olinda (JSON mensal): grupo exato, antes do "scr" por substring
+            # 0. Olinda (JSON mensal): o dataset é a pasta do bruto
             elif parent in OLINDA_DATASETS:
-                if raw_file.name.endswith(".manifest.json"):
-                    continue
                 if parent in writers:
                     self._convert_olinda(raw_file, parent, writers[parent], res)
-            # 1. SCR files
-            elif "scr" in fname or "scr" in parent or "scrdata" in fname:
-                if "scr" in writers:
-                    self._convert_scr(raw_file, writers["scr"], res)
-            # 2. ESTBAN files
-            elif "estban" in fname or "estban" in parent:
-                if "estban_municipio" in writers or "estban_agencia" in writers:
-                    self._convert_estban(raw_file, writers, res, lake_path, gemeos)
+            # 1. SCR.data
+            elif parent == SCR_DATASET:
+                if SCR_DATASET in writers:
+                    self._convert_scr(raw_file, writers[SCR_DATASET], res)
+            # 2. ESTBAN (uma pasta por dataset)
+            elif parent in ESTBAN_DATASETS:
+                if parent in writers:
+                    self._convert_estban(raw_file, parent, writers[parent], res, gemeos)
             # 3. COSIF files
             elif (
                 "cosif" in fname
@@ -924,17 +895,17 @@ class BcbMicrodadosLakeConverter:
             )
             return lf, {"ano": ano, "mes": mes}
 
-        _convert_members(raw_file, writer, res, "SCR", ENCODINGS["scr"], build)
+        _convert_members(raw_file, writer, res, "SCR", ENCODINGS[SCR_DATASET], build)
 
     def _convert_estban(
         self,
         raw_file: Path,
-        writers: dict[str, LakeWriter],
+        dataset: str,
+        writer: LakeWriter,
         res: ConvertResult,
-        lake_path: Path,
         gemeos: frozenset[str] | set[str] = frozenset(),
     ) -> None:
-        """Convert ESTBAN files (município e agência) into long format.
+        """Convert ESTBAN files (``dataset``: município ou agência) to long format.
 
         Um membro sem linhas (cabeçalho só) é gravado como Parquet vazio, com o
         esquema: o bruto vigente é isso, e sem o Parquet o arquivo ficaria sem
@@ -942,8 +913,6 @@ class BcbMicrodadosLakeConverter:
         Depois de gravar, o Parquet que uma versão anterior do mesmo bruto deixou
         com outra chave (CSV solto que virou ZIP) é removido.
         """
-        # municipio x agencia depende das colunas de cada membro; o writer e escolhido
-        # por membro, entao o laco de membros fica aqui.
         try:
             members = _iter_members(raw_file)
         except (OSError, zipfile.BadZipFile) as exc:
@@ -953,8 +922,8 @@ class BcbMicrodadosLakeConverter:
         keep = {composite_file_key(raw_file, n).lower() for n in members}
         limpar = file_key(raw_file).lower() not in gemeos
         erros_antes = len(res.errors)
-        # Datasets (desta tarefa) em que algum membro do bruto está ou foi gravado.
-        tocados: set[str] = set()
+        # Se algum membro do bruto está ou foi gravado no dataset.
+        tocado = False
         digest = None
         for name in members:
             shown = name or raw_file.name
@@ -963,28 +932,18 @@ class BcbMicrodadosLakeConverter:
                 # Membro já no lake (município ou agência, em qualquer partição):
                 # não transcodifica nem lê. Se está no dataset de outra tarefa, não
                 # é desta (como no caminho completo, que o ignora sem contar).
-                if not any(w.force for w in writers.values()):
+                if not writer.force:
                     digest = digest or sha256_file(raw_file)
-                    dono = [
-                        ds
-                        for ds in ("estban_municipio", "estban_agencia")
-                        if _registrada(
-                            lake_path / self.source_id / ds,
-                            key,
-                            digest,
-                            writers[ds].descriptor.layout_version
-                            if ds in writers
-                            else LAYOUT_VERSION,
-                        )
-                    ]
-                    if dono:
-                        if any(ds in writers for ds in dono):
-                            res.skipped += 1
-                            tocados.update(ds for ds in dono if ds in writers)
+                    if _registrada(
+                        writer.dataset_dir,
+                        key,
+                        digest,
+                        writer.descriptor.layout_version,
+                    ):
+                        res.skipped += 1
+                        tocado = True
                         continue
-                with _member_as_utf8(
-                    raw_file, name, ENCODINGS["estban_municipio"]
-                ) as csv_path:
+                with _member_as_utf8(raw_file, name, ENCODINGS[dataset]) as csv_path:
                     skip = _preamble_skip(
                         csv_path, ("#DATA_BASE", "#DATA", "DATA_BASE", "#")
                     )
@@ -996,17 +955,7 @@ class BcbMicrodadosLakeConverter:
                         }
                     )
                     cols = lf.collect_schema().names()
-
-                    is_agencia = (
-                        "agencia" in cols
-                        or "_ag" in shown.lower()
-                        or "_ag" in raw_file.name.lower()
-                    )
-                    target_ds = "estban_agencia" if is_agencia else "estban_municipio"
-                    if target_ds not in writers:
-                        continue
-                    writer = writers[target_ds]
-                    tocados.add(target_ds)
+                    tocado = True
 
                     if "agencia" in cols:
                         lf = lf.with_columns(
@@ -1109,7 +1058,7 @@ class BcbMicrodadosLakeConverter:
                             pl.lit(mes).cast(pl.Int32).alias("mes"),
                         )
 
-                    contrato = _contrato(target_ds)
+                    contrato = _contrato(dataset)
                     if writer.is_current(
                         raw_file,
                         partitions=partitions,
@@ -1137,9 +1086,8 @@ class BcbMicrodadosLakeConverter:
         # Só depois de todos os membros do bruto no lake, sem erro: um membro que
         # falhou ainda pode precisar do Parquet da versão anterior. Vale também na
         # reexecução, em que cada membro já está no lake e o laço acima só pula.
-        if limpar and len(res.errors) == erros_antes:
-            for ds in sorted(tocados):
-                _drop_superseded(lake_path / self.source_id / ds, raw_file, keep, ds)
+        if limpar and tocado and len(res.errors) == erros_antes:
+            _drop_superseded(writer.dataset_dir, raw_file, keep, dataset)
 
 
 @dataclass(frozen=True)

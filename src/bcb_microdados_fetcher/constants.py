@@ -72,14 +72,18 @@ COSIF_SEGMENTOS: dict[str, dict[str, Any]] = {
     },
 }
 
+# ``pasta`` e ``prefixo`` são os do BCB (listagem e nome do arquivo na origem);
+# ``dataset`` é o grupo do catálogo, a pasta do bruto e o dataset do lake.
 ESTBAN_PASTAS: dict[str, dict[str, Any]] = {
     "municipio": {
+        "dataset": "estban-municipio",
         "pasta": "municipio",
         "prefixo": "ESTBAN",
         "start_year": 1988,
         "name": "Estatística Bancária por Município (Documento 4500)",
     },
     "agencia": {
+        "dataset": "estban-agencia",
         "pasta": "agencia",
         "prefixo": "ESTBAN_AG",
         "start_year": 1988,
@@ -88,6 +92,13 @@ ESTBAN_PASTAS: dict[str, dict[str, Any]] = {
 }
 
 SCR_START_YEAR = 2012
+
+#: datasets do SCR.data (um ZIP por ano) e dos serviços mensais do Olinda; cada um é
+#: grupo do catálogo, pasta do bruto e dataset do lake.
+SCR_DATASET = "scr"
+PIX_DATASET = "pix-municipio-transacoes"
+SCR_SUBREGIAO_DATASET = "scr-sub-regiao"
+ESTBAN_DATASETS = tuple(meta["dataset"] for meta in ESTBAN_PASTAS.values())
 
 # --- Olinda (OData) -----------------------------------------------------------
 # Os dados só respondem pela *função* ``Nome(Param=@Param)?@Param=...``; o

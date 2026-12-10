@@ -1,12 +1,14 @@
 """Dataset catalog for bcb-microdados-fetcher.
 
-- **SCR.data**: não há listagem JSON; o catálogo itera os anos com HEAD (``/pda/desig/
-  scrdata_{ano}.zip``) e só inclui os que existem. Se o HEAD for inconclusivo (rede),
-  mantém o ano (aritmética) e conta o erro.
+- **SCR.data** (grupo ``scr``): não há listagem JSON; o catálogo itera os anos com HEAD
+  (``/pda/desig/scrdata_{ano}.zip``, o nome do arquivo na origem) e só inclui os que
+  existem. Se o HEAD for inconclusivo (rede), mantém o ano (aritmética) e conta o erro.
 - **ESTBAN** e **COSIF**: os caminhos antigos (``/estban/...``, ``/cosif/...``) viraram
   a SPA do BCB (HTML), mas a listagem JSON interna segue respondendo
   (``conteudosite`` -> ``Documentos/byListGuid``). O catálogo usa sempre a ``Url`` da
-  listagem, nunca monta o nome do arquivo.
+  listagem, nunca monta o nome do arquivo. A ESTBAN publica duas séries, por município
+  e por agência: cada uma é um grupo (``estban-municipio`` e ``estban-agencia``), com
+  pasta própria no bruto; ``estban`` é apelido de grupo que reúne as duas.
 - **Focus (``expectativas-*``) e taxas de juros (``juros-*``)**: conjuntos de entidades
   OData do Olinda. Cada conjunto é um grupo, com o nome do dataset do lake e da pasta
   do bruto (``expectativas-selic``); ``expectativas`` e ``juros`` são apelidos de grupo
@@ -21,6 +23,7 @@ import datetime as dt
 import logging
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,6 +33,7 @@ from .constants import (
     BCB_BASE_URL,
     COSIF_IDENTIFICADOR,
     COSIF_SEGMENTOS,
+    ESTBAN_DATASETS,
     ESTBAN_IDENTIFICADOR,
     ESTBAN_PASTAS,
     EXPECTATIVAS_DATASETS,
@@ -37,9 +41,12 @@ from .constants import (
     JUROS_DATASETS,
     OLINDA_ODATA_DATASETS,
     OLINDA_PAGE_SIZE,
+    PIX_DATASET,
     PIX_MUNICIPIO_URL_TEMPLATE,
     PIX_START,
+    SCR_DATASET,
     SCR_START_YEAR,
+    SCR_SUBREGIAO_DATASET,
     SCR_SUBREGIAO_START,
     SCR_SUBREGIAO_URL_TEMPLATE,
     SCR_URL_TEMPLATE,
@@ -69,8 +76,8 @@ def _build_scr_entries(
 ) -> list[DatasetEntry]:
     """Build entries for SCR.data (annual ZIPs), opcionalmente só ``years``."""
     entries = annual_datasets(
-        group="scr",
-        base_id="scrdata",
+        group=SCR_DATASET,
+        base_id=SCR_DATASET,
         name_template="SCR.data — Carteira de Crédito ({year})",
         url_template=SCR_URL_TEMPLATE,
         start_year=SCR_START_YEAR,
@@ -84,12 +91,12 @@ def _build_scr_entries(
 
 #: grupos mensais servidos por funções OData do Olinda (um JSON por mês).
 OLINDA_GROUPS: dict[str, dict[str, Any]] = {
-    "pix_municipio_transacoes": {
+    PIX_DATASET: {
         "name": "Pix — Transações por Município (Olinda Pix_DadosAbertos)",
         "template": PIX_MUNICIPIO_URL_TEMPLATE,
         "start": PIX_START,
     },
-    "scr_sub_regiao": {
+    SCR_SUBREGIAO_DATASET: {
         "name": "SCR por Sub-região (Olinda scr_sub_regiao)",
         "template": SCR_SUBREGIAO_URL_TEMPLATE,
         "start": SCR_SUBREGIAO_START,
@@ -108,7 +115,7 @@ def _build_olinda_entries(
     while (year, month) <= (today.year, today.month):
         entries.append(
             DatasetEntry(
-                id=f"{group}_{year}_{month:02d}",
+                id=f"{group}_{year}-{month:02d}",
                 base_id=group,
                 name=f"{meta['name']} ({year}-{month:02d})",
                 url=meta["template"].format(ym=f"{year}{month:02d}"),
@@ -205,7 +212,7 @@ def _build_odata_entries(
 def _build_all_groups() -> dict[str, GroupInfo]:
     """Assemble all dataset groups (ESTBAN/COSIF só existem via descoberta)."""
     return {
-        "scr": GroupInfo(
+        SCR_DATASET: GroupInfo(
             name="SCR.data — Carteira de Crédito Agregada",
             entries=_build_scr_entries(),
         ),
@@ -213,7 +220,10 @@ def _build_all_groups() -> dict[str, GroupInfo]:
             group: GroupInfo(name=meta["name"], entries=_build_olinda_entries(group))
             for group, meta in OLINDA_GROUPS.items()
         },
-        "estban": GroupInfo(name="ESTBAN — Estatística Bancária Mensal", entries=[]),
+        **{
+            meta["dataset"]: GroupInfo(name=meta["name"], entries=[])
+            for meta in ESTBAN_PASTAS.values()
+        },
         "cosif": GroupInfo(
             name="COSIF — Balancetes e Balanços Patrimoniais", entries=[]
         ),
@@ -238,19 +248,20 @@ _JUROS = [d.dataset for d in JUROS_DATASETS]
 
 #: apelido de grupo -> grupos canônicos. ``expectativas`` e ``juros`` são os temas dos
 #: conjuntos do Focus e das taxas de juros (um grupo por conjunto, ``expectativas-*`` e
-#: ``juros-*``). Os apelidos de CLI não seguem a gramática dos ids: os antigos, com
-#: sublinhado, continuam valendo ao lado dos equivalentes com hífen.
+#: ``juros-*``); ``estban`` reúne os dois grupos da ESTBAN. Os apelidos seguem a
+#: gramática dos ids (minúsculas e hífen).
 GROUP_ALIASES: dict[str, list[str]] = {
-    "padrao": ["scr"],
-    "credito": ["scr"],
-    "scr_data": ["scr"],
-    "estatistica_bancaria": ["estban"],
+    "padrao": [SCR_DATASET],
+    "credito": [SCR_DATASET],
+    "scr-data": [SCR_DATASET],
+    "estban": list(ESTBAN_DATASETS),
+    "estatistica-bancaria": list(ESTBAN_DATASETS),
     "bancos": ["cosif"],
     "balancetes": ["cosif"],
     "balancos": ["cosif"],
-    "pix": ["pix_municipio_transacoes"],
-    "pix_municipio": ["pix_municipio_transacoes"],
-    "scr_risco": ["scr_sub_regiao"],
+    "pix": [PIX_DATASET],
+    "pix-municipio": [PIX_DATASET],
+    "scr-risco": [SCR_SUBREGIAO_DATASET],
     "expectativas": _FOCUS,
     "focus": _FOCUS,
     "expectativas-focus": _FOCUS,
@@ -291,7 +302,7 @@ class DiscoveryReport:
     duplicates: list[tuple[str, int, int]] = field(default_factory=list)
     #: anos de SCR em que o HEAD foi inconclusivo (mantidos por aritmética).
     scr_inconclusive: list[int] = field(default_factory=list)
-    #: meses Olinda (pix, scr_sub_regiao) sem resposta conclusiva (mantidos).
+    #: meses Olinda (pix, scr-sub-regiao) sem resposta conclusiva (mantidos).
     olinda_inconclusive: list[str] = field(default_factory=list)
     #: conjuntos de entidades que o serviço publica e o catálogo não declara
     #: (``serviço/conjunto``): aviso, nada a baixar até alguém decidir.
@@ -366,7 +377,7 @@ def parse_documentos(
         url = str(chosen["Url"])
         entries.append(
             DatasetEntry(
-                id=f"{base_id}_{year}_{month:02d}",
+                id=f"{base_id}_{year}-{month:02d}",
                 base_id=base_id,
                 name=f"{name_prefix} ({year}-{month:02d})",
                 url=url if url.startswith("http") else f"{BCB_BASE_URL}{url}",
@@ -394,17 +405,19 @@ def _describe(exc: BaseException) -> str:
 
 def _discover_listing(
     api: BcbMicrodadosClient,
-    group: str,
+    groups: Sequence[str],
     identificador: str,
     report: DiscoveryReport,
 ) -> tuple[str, str] | None:
+    """Localiza a listagem de ``identificador``; a falha vale a todos os ``groups``."""
     try:
         meta = api.get_conteudo_site(identificador)
         tronco, guid = meta["tronco"], meta["guidLista"]
     except Exception as exc:
         cause = _describe(exc)
         logger.warning("BCB: conteudosite(%s) falhou: %s", identificador, cause)
-        report.fail(group, f"conteudosite:{identificador}", cause)
+        for group in groups:
+            report.fail(group, f"conteudosite:{identificador}", cause)
         return None
     return tronco, guid
 
@@ -454,8 +467,8 @@ def discover(
     api = client or BcbMicrodadosClient()
     report = DiscoveryReport(
         entries={
-            "scr": [],
-            "estban": [],
+            SCR_DATASET: [],
+            **{g: [] for g in ESTBAN_DATASETS},
             "cosif": [],
             **{g: [] for g in OLINDA_GROUPS},
             **{g: _build_odata_entries(g) for g in ODATA_GROUPS},
@@ -464,14 +477,16 @@ def discover(
     if odata_services:
         _check_odata_services(api, report)
 
-    plans: list[tuple[str, str, list[tuple[str, str, str, dict[str, Any]]]]] = [
+    # (identificador da listagem, [(grupo, pasta da listagem, base_id, nome, extra)]):
+    # uma listagem pode alimentar mais de um grupo (a ESTBAN, dois).
+    plans: list[tuple[str, list[tuple[str, str, str, str, dict[str, Any]]]]] = [
         (
-            "estban",
             ESTBAN_IDENTIFICADOR,
             [
                 (
+                    meta["dataset"],
                     meta["pasta"],
-                    f"estban_{slug}",
+                    meta["dataset"],
                     meta["name"],
                     {"pasta": meta["pasta"], "tipo": slug},
                 )
@@ -479,10 +494,10 @@ def discover(
             ],
         ),
         (
-            "cosif",
             COSIF_IDENTIFICADOR,
             [
                 (
+                    "cosif",
                     meta["pasta"],
                     f"cosif_{slug}",
                     f"COSIF — {meta['name']}",
@@ -496,12 +511,13 @@ def discover(
             ],
         ),
     ]
-    for group, ident, pastas in plans:
-        loc = _discover_listing(api, group, ident, report)
+    for ident, pastas in plans:
+        groups = list(dict.fromkeys(p[0] for p in pastas))
+        loc = _discover_listing(api, groups, ident, report)
         if loc is None:
             continue
         tronco, guid = loc
-        for pasta, base_id, name, extra in pastas:
+        for group, pasta, base_id, name, extra in pastas:
             try:
                 items = api.list_documentos(tronco=tronco, guid_lista=guid, pasta=pasta)
             except Exception as exc:
@@ -543,16 +559,17 @@ def discover(
                 )
                 continue
             report.entries[group].extend(parsed)
-        if not report.entries[group] and not report.group_failures(group):
-            # Todas as pastas responderam, nenhuma com arquivo: o grupo ficaria
-            # vazio sem erro nenhum. O BCB mantém a série há anos; tratar como
-            # catálogo que quebrou, não como "nada a baixar".
-            report.fail(
-                group,
-                group,
-                f"a listagem respondeu, mas nenhuma das {len(pastas)} pasta(s) "
-                "tem arquivo",
-            )
+        for group in groups:
+            if not report.entries[group] and not report.group_failures(group):
+                # Todas as pastas responderam, nenhuma com arquivo: o grupo ficaria
+                # vazio sem erro nenhum. O BCB mantém a série há anos; tratar como
+                # catálogo que quebrou, não como "nada a baixar".
+                n = sum(1 for p in pastas if p[0] == group)
+                report.fail(
+                    group,
+                    group,
+                    f"a listagem respondeu, mas nenhuma das {n} pasta(s) tem arquivo",
+                )
 
     if scr:
         # Sem listagem JSON para o SCR.data: HEAD ano a ano (inclui o ano seguinte,
@@ -564,7 +581,7 @@ def discover(
                 report.scr_inconclusive.append(e.year or 0)
             if ok is not False:
                 years.append(e.year or 0)
-        report.entries["scr"] = _build_scr_entries(
+        report.entries[SCR_DATASET] = _build_scr_entries(
             years, end_year=dt.date.today().year + 1
         )
     for group in OLINDA_GROUPS:
@@ -614,7 +631,7 @@ def _discovery_enabled() -> bool:
 
 
 #: grupos sem catálogo estático: só a descoberta os produz.
-_GRUPOS_SO_POR_DESCOBERTA = ("estban", "cosif")
+_GRUPOS_SO_POR_DESCOBERTA = (*ESTBAN_DATASETS, "cosif")
 
 
 def group_failures(group: str) -> list[str]:
@@ -639,7 +656,7 @@ def group_failures(group: str) -> list[str]:
 
 def _group_entries(group: str) -> list[dict[str, Any]]:
     if _REPORT is not None and (
-        group == "scr"
+        group == SCR_DATASET
         or group in OLINDA_GROUPS
         or group in ODATA_GROUPS
         or _REPORT.entries.get(group)
