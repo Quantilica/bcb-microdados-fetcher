@@ -1,6 +1,6 @@
 ---
 dataset:
-  id: pix_municipio_transacoes
+  id: pix-municipio-transacoes
   fonte: bcb-microdados
   titulo: Transações Pix por município
   resumo: Transações Pix liquidadas por município e mês, do lado do pagador e do recebedor, separadas entre pessoas físicas e jurídicas.
@@ -44,7 +44,7 @@ Estatística do BCB sobre as transações Pix liquidadas, consolidadas por munic
 
 | Campo | Valor |
 |---|---|
-| Dataset | `bcb-microdados/pix_municipio_transacoes` |
+| Dataset | `bcb-microdados/pix-municipio-transacoes` |
 | Órgão | Banco Central do Brasil (BCB) |
 | Página oficial | https://dadosabertos.bcb.gov.br/dataset/pix |
 | Licença | Open Data Commons Open Database License (ODbL), conforme o conjunto pix no portal de dados abertos do BCB: http://www.opendefinition.org/licenses/odc-odbl |
@@ -67,7 +67,7 @@ Estatística do BCB sobre as transações Pix liquidadas, consolidadas por munic
 
 - O fetcher consulta a função OData `TransacoesPixPorMunicipio(DataBase=@DataBase)` do serviço Olinda `Pix_DadosAbertos` v1, um mês por vez, desde 2020-11 (2020-10 vem vazio). O conjunto de entidades sem a função devolve erro 500, por isso a consulta é sempre pela função.
 - Antes de baixar, o fetcher tira do fim os meses que a API ainda devolve vazios.
-- No bruto, cada mês é `pix_municipio_transacoes_<AAAA-MM>.json`, com a versão de cada coleta registrada à parte.
+- No bruto, cada mês é `pix-municipio-transacoes/pix-municipio-transacoes_<AAAA-MM>.json`, com a versão de cada coleta registrada à parte.
 
 ## Conteúdo
 
@@ -104,7 +104,7 @@ As descrições vêm da especificação Swagger do serviço Olinda `Pix_DadosAbe
 
 ## No lake
 
-- Dataset `bcb-microdados/pix_municipio_transacoes`, particionado por `ano` e `mes`; um Parquet por mês.
+- Dataset `bcb-microdados/pix-municipio-transacoes`, particionado por `ano` e `mes`; um Parquet por mês.
 - `AnoMes` vira as partições `ano` e `mes` e sai das colunas; o arquivo precisa ter um único mês.
 - Códigos de município e de estado viram texto com zeros à esquerda (7 e 2 dígitos).
 - Valores (`VL_*`) viram decimal com 2 casas; quantidades (`QT_*`), inteiro.
@@ -127,7 +127,7 @@ import polars as pl
 from datetime import date
 
 pix = pl.scan_parquet(
-    "lake/bcb-microdados/pix_municipio_transacoes/**/*.parquet", hive_partitioning=True
+    "lake/bcb-microdados/pix-municipio-transacoes/**/*.parquet", hive_partitioning=True
 )
 mes = pl.col("ano") * 100 + pl.col("mes")
 hoje = date.today()

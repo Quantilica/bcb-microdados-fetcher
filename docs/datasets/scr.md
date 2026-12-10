@@ -72,7 +72,7 @@ O Sistema de Informações de Créditos (SCR) recebe das instituições financei
 ## Origem e coleta
 
 - Não há listagem dos arquivos: o fetcher testa, ano a ano desde 2012, se `https://www.bcb.gov.br/pda/desig/scrdata_<ano>.zip` existe, incluindo o ano seguinte (que passa a existir quando o BCB publica o primeiro mês).
-- Cada ZIP anual traz um CSV por mês. O ZIP do ano corrente é republicado a cada mês, e o fetcher guarda cada versão com a data da coleta (`scrdata_<ano>@<AAAAMMDD>.zip`). O lake converte a versão mais recente.
+- Cada ZIP anual traz um CSV por mês. O ZIP do ano corrente é republicado a cada mês, e o fetcher guarda cada versão com a data da coleta (`scr/scr_<ano>@<AAAAMMDD>.zip`). O lake converte a versão mais recente.
 
 ## Conteúdo
 

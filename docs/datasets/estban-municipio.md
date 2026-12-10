@@ -1,6 +1,7 @@
 ---
 dataset:
-  id: estban_municipio
+  id: estban-municipio
+  colecao: estban
   fonte: bcb-microdados
   titulo: ESTBAN por município
   resumo: Estatística Bancária Mensal, saldos de cada verbete por instituição e município, em formato longo.
@@ -37,7 +38,7 @@ dataset:
 
 A Estatística Bancária Mensal (ESTBAN) é um subsistema estatístico do Cosif (documentos 4500, mensal, e 4510, global). Cada verbete agrega contas do balancete 4010, e o BCB publica os saldos abertos por instituição e município. É a principal fonte pública para ver onde estão o crédito, a poupança e os depósitos bancários no território, mês a mês, desde 1988.
 
-Este dataset traz os arquivos por município em formato longo: uma linha por instituição, município, data-base e verbete. A versão por agência está em [`estban_agencia`](estban_agencia.md).
+Este dataset traz os arquivos por município em formato longo: uma linha por instituição, município, data-base e verbete. A versão por agência está em [`estban-agencia`](estban-agencia.md).
 
 ## Ficha técnica
 
@@ -45,7 +46,7 @@ Este dataset traz os arquivos por município em formato longo: uma linha por ins
 
 | Campo | Valor |
 |---|---|
-| Dataset | `bcb-microdados/estban_municipio` |
+| Dataset | `bcb-microdados/estban-municipio` |
 | Órgão | Banco Central do Brasil (BCB) |
 | Página oficial | https://www.bcb.gov.br/estatisticas/estatisticabancariamunicipios |
 | Licença | Não declarada na página da ESTBAN. Os conjuntos do BCB no portal de dados abertos (dadosabertos.bcb.gov.br) usam a Open Data Commons Open Database License (ODbL): http://www.opendefinition.org/licenses/odc-odbl |
@@ -67,7 +68,7 @@ Este dataset traz os arquivos por município em formato longo: uma linha por ins
 ## Origem e coleta
 
 - O fetcher lista os arquivos pela API de conteúdo do site do BCB (identificador `estatistica_bancaria_estban`, pasta `municipio`) e baixa a `Url` informada. Os endereços antigos `/estban/...` passaram a devolver a página do site em HTML.
-- Na fonte, cada mês é um ZIP com um CSV que começa com duas linhas de preâmbulo (`ESTBAN (Documento 4500) por municipio` e a data de geração) e o cabeçalho com `#DATA_BASE`. No bruto, o fetcher grava `estban_municipio_<AAAA-MM>@<AAAAMMDD>.zip`, em que o sufixo é a data da coleta.
+- Na fonte, cada mês é um ZIP com um CSV que começa com duas linhas de preâmbulo (`ESTBAN (Documento 4500) por municipio` e a data de geração) e o cabeçalho com `#DATA_BASE`. No bruto, o fetcher grava `estban-municipio/estban-municipio_<AAAA-MM>@<AAAAMMDD>.zip`, em que o sufixo é a data da coleta.
 - Cada publicação reabrange os últimos seis meses; um mês pode ser baixado mais de uma vez, com conteúdo revisto. O lake converte a versão mais recente.
 
 ## Conteúdo
@@ -164,7 +165,7 @@ A discriminação dos verbetes está no Cosif, capítulo 3, documento nº 13 (Es
 
 ## No lake
 
-- Dataset `bcb-microdados/estban_municipio`, particionado por `ano` e `mes`; um Parquet por mês.
+- Dataset `bcb-microdados/estban-municipio`, particionado por `ano` e `mes`; um Parquet por mês.
 - O formato largo da fonte (uma coluna por verbete) vira formato longo: `verbete_codigo`, `verbete_nome` e `valor`.
 - `cnpj` é texto (o Banco do Brasil é `00000000`).
 - Textos perdem os espaços de preenchimento (`"COMERCINHO      "` vira `"COMERCINHO"`).
@@ -192,7 +193,7 @@ Crédito (verbete 160) e poupança (420) por UF em um mês, em R$ bilhões:
 import polars as pl
 
 estban = pl.scan_parquet(
-    "lake/bcb-microdados/estban_municipio/**/*.parquet", hive_partitioning=True
+    "lake/bcb-microdados/estban-municipio/**/*.parquet", hive_partitioning=True
 )
 por_uf = (
     estban.filter(

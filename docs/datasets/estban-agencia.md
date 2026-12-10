@@ -1,6 +1,7 @@
 ---
 dataset:
-  id: estban_agencia
+  id: estban-agencia
+  colecao: estban
   fonte: bcb-microdados
   titulo: ESTBAN por agência
   resumo: Estatística Bancária Mensal, saldos de cada verbete por agência bancária, em formato longo.
@@ -33,7 +34,7 @@ dataset:
 
 ## Resumo
 
-A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos verbetes da [ESTBAN por município](estban_municipio.md), mas abertos por agência: cada linha é o saldo de um verbete em uma agência, identificada pelo CNPJ completo. Serve para estudar a rede de agências, a concentração bancária local e a distribuição do crédito e da captação dentro dos municípios.
+A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos verbetes da [ESTBAN por município](estban-municipio.md), mas abertos por agência: cada linha é o saldo de um verbete em uma agência, identificada pelo CNPJ completo. Serve para estudar a rede de agências, a concentração bancária local e a distribuição do crédito e da captação dentro dos municípios.
 
 ## Ficha técnica
 
@@ -41,7 +42,7 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 
 | Campo | Valor |
 |---|---|
-| Dataset | `bcb-microdados/estban_agencia` |
+| Dataset | `bcb-microdados/estban-agencia` |
 | Órgão | Banco Central do Brasil (BCB) |
 | Página oficial | https://www.bcb.gov.br/estatisticas/estatisticabancariamunicipios |
 | Licença | Não declarada na página da ESTBAN. Os conjuntos do BCB no portal de dados abertos (dadosabertos.bcb.gov.br) usam a Open Data Commons Open Database License (ODbL): http://www.opendefinition.org/licenses/odc-odbl |
@@ -63,14 +64,14 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 ## Origem e coleta
 
 - O fetcher lista os arquivos pela API de conteúdo do site do BCB (identificador `estatistica_bancaria_estban`, pasta `agencia`) e baixa a `Url` informada.
-- Na fonte, cada mês é um ZIP com um CSV de preâmbulo de duas linhas e cabeçalho `#DATA_BASE`; a coluna `AGENCIA` vem com um apóstrofo na frente (`'00000000517569`). No bruto, o fetcher grava `estban_agencia_<AAAA-MM>@<AAAAMMDD>.zip`.
+- Na fonte, cada mês é um ZIP com um CSV de preâmbulo de duas linhas e cabeçalho `#DATA_BASE`; a coluna `AGENCIA` vem com um apóstrofo na frente (`'00000000517569`). No bruto, o fetcher grava `estban-agencia/estban-agencia_<AAAA-MM>@<AAAAMMDD>.zip`.
 - Cada publicação reabrange os últimos seis meses; o lake converte a versão mais recente de cada mês.
 - Em 2026-11-06, o fetcher tinha coletado 456 arquivos por agência; o mais recente é de 2026-06.
 
 ## Conteúdo
 
 - Uma linha por agência, data-base e verbete. Em 2026-06 são 13.119 agências e 45 verbetes (conferido em 2026-11-07).
-- Os verbetes e suas mudanças são os mesmos da ESTBAN por município; a tabela completa está em [estban_municipio](estban_municipio.md#conteúdo).
+- Os verbetes e suas mudanças são os mesmos da ESTBAN por município; a tabela completa está em [estban_municipio](estban-municipio.md#conteúdo).
 - Diferente do arquivo por município, não há contagem de agências (`AGEN_ESPERADAS`, `AGEN_PROCESSADAS`), e o verbete `153` tem valores até 2022-06.
 
 ## Variáveis
@@ -85,7 +86,7 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 | `nome_instituicao` | `NOME_INSTITUICAO` | texto | Nome da instituição | — | todo |
 | `agencia` | `AGENCIA` | texto | CNPJ completo da agência, sem o apóstrofo da fonte | 14 dígitos | todo |
 | `codmun_ibge` | `CODMUN_IBGE` | inteiro | Código IBGE do município | 7 dígitos | todo |
-| `verbete_codigo` | cabeçalho `VERBETE_<código>_<nome>` | texto | Código do verbete; soma de verbetes com `+` | ver [tabela de verbetes](estban_municipio.md#conteúdo) | todo |
+| `verbete_codigo` | cabeçalho `VERBETE_<código>_<nome>` | texto | Código do verbete; soma de verbetes com `+` | ver [tabela de verbetes](estban-municipio.md#conteúdo) | todo |
 | `verbete_nome` | cabeçalho `VERBETE_<código>_<nome>` | texto | Nome do verbete, normalizado; somas com `+` | — | todo |
 | `valor` | coluna de cada verbete | inteiro | Saldo do verbete | moeda da data-base, sem centavos | todo |
 | `moeda` | — (gerada) | texto | Padrão monetário da data-base | `Cz$`, `NCz$`, `Cr$`, `CR$`, `R$` | todo |
@@ -94,7 +95,7 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 
 ## No lake
 
-- Dataset `bcb-microdados/estban_agencia`, particionado por `ano` e `mes`; um Parquet por mês.
+- Dataset `bcb-microdados/estban-agencia`, particionado por `ano` e `mes`; um Parquet por mês.
 - O formato largo da fonte vira formato longo (`verbete_codigo`, `verbete_nome`, `valor`).
 - `agencia` perde o apóstrofo inicial e fica como texto de 14 dígitos; `cnpj` é texto.
 - Textos perdem os espaços de preenchimento, e `moeda` é acrescentada a partir da data-base (desde a versão 0.4.0).
@@ -115,7 +116,7 @@ Número de agências por instituição em um mês:
 import polars as pl
 
 ag = pl.scan_parquet(
-    "lake/bcb-microdados/estban_agencia/**/*.parquet", hive_partitioning=True
+    "lake/bcb-microdados/estban-agencia/**/*.parquet", hive_partitioning=True
 )
 agencias = (
     ag.filter((pl.col("data_base") == 202506) & (pl.col("verbete_codigo") == "399"))

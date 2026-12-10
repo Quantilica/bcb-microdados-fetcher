@@ -1,6 +1,6 @@
 ---
 dataset:
-  id: scr_sub_regiao
+  id: scr-sub-regiao
   fonte: bcb-microdados
   titulo: SCR por sub-região
   resumo: Carteira de crédito do SCR por mês, UF, sub-região (dois primeiros dígitos do CEP), tipo de cliente, modalidade e classe de risco.
@@ -44,7 +44,7 @@ Publicação do BCB com a carteira de crédito do Sistema de Informações de Cr
 
 | Campo | Valor |
 |---|---|
-| Dataset | `bcb-microdados/scr_sub_regiao` |
+| Dataset | `bcb-microdados/scr-sub-regiao` |
 | Órgão | Banco Central do Brasil (BCB) |
 | Página oficial | https://dadosabertos.bcb.gov.br/dataset/scr-por-sub-regiao |
 | Licença | Open Data Commons Open Database License (ODbL), conforme o conjunto scr-por-sub-regiao no portal de dados abertos do BCB: http://www.opendefinition.org/licenses/odc-odbl |
@@ -66,7 +66,7 @@ Publicação do BCB com a carteira de crédito do Sistema de Informações de Cr
 ## Origem e coleta
 
 - O fetcher consulta a função OData `scr_sub_regiao(DataBase=@DataBase)` do serviço Olinda `scr_sub_regiao` v1, um mês por vez, desde 2006-01 (2005-01 vem vazio). Antes de baixar, tira do fim os meses que a API ainda devolve vazios.
-- No bruto, cada mês é `scr_sub_regiao_<AAAA-MM>.json`.
+- No bruto, cada mês é `scr-sub-regiao/scr-sub-regiao_<AAAA-MM>.json`.
 
 ## Conteúdo
 
@@ -100,7 +100,7 @@ As descrições vêm da especificação Swagger do serviço Olinda `scr_sub_regi
 
 ## No lake
 
-- Dataset `bcb-microdados/scr_sub_regiao`, particionado por `ano` e `mes`; um Parquet por mês.
+- Dataset `bcb-microdados/scr-sub-regiao`, particionado por `ano` e `mes`; um Parquet por mês.
 - `DATA_BASE` vira as partições `ano` e `mes` e sai das colunas; o arquivo precisa ter um único mês.
 - `SUB_REGIAO` vira texto (preserva o zero à esquerda); valores viram decimal com 2 casas; `OPERACOES`, inteiro.
 - Nos meses de 2025, em que a fonte não traz classe de risco, a coluna `risco` é toda nula e o Parquet desses meses a grava com tipo nulo; leitores que unem os arquivos precisam aceitar texto e nulo na mesma coluna.
@@ -122,7 +122,7 @@ Carteira de pessoa física por sub-região em um mês, em R$ bilhões:
 import polars as pl
 
 sub = pl.scan_parquet(
-    "lake/bcb-microdados/scr_sub_regiao/**/*.parquet", hive_partitioning=True
+    "lake/bcb-microdados/scr-sub-regiao/**/*.parquet", hive_partitioning=True
 )
 pf = (
     sub.filter(

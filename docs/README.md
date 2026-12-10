@@ -5,11 +5,11 @@ O `bcb-microdados-fetcher` coleta conjuntos de dados abertos do Banco Central do
 | Dataset | O que é | Origem | Período | Página |
 |---|---|---|---|---|
 | `cosif` | Balancetes e balanços patrimoniais das instituições e conglomerados, conta a conta | Arquivos do Cosif no site do BCB | 1988-07 em diante | [cosif](datasets/cosif.md) |
-| `estban_municipio` | Estatística Bancária Mensal (ESTBAN): saldos por verbete, instituição e município | Arquivos da ESTBAN no site do BCB | 1988-07 em diante | [estban_municipio](datasets/estban_municipio.md) |
-| `estban_agencia` | ESTBAN por agência | Arquivos da ESTBAN no site do BCB | 1988-07 em diante | [estban_agencia](datasets/estban_agencia.md) |
+| `estban-municipio` | Estatística Bancária Mensal (ESTBAN): saldos por verbete, instituição e município | Arquivos da ESTBAN no site do BCB | 1988-07 em diante | [estban-municipio](datasets/estban-municipio.md) |
+| `estban-agencia` | ESTBAN por agência | Arquivos da ESTBAN no site do BCB | 1988-07 em diante | [estban-agencia](datasets/estban-agencia.md) |
 | `scr` | SCR.data: carteira de crédito agregada por UF, segmento, cliente, modalidade e outros recortes | ZIP anual do SCR.data | 2012-07 em diante | [scr](datasets/scr.md) |
-| `scr_sub_regiao` | Carteira de crédito do SCR por sub-região (dois primeiros dígitos do CEP) e classe de risco | API Olinda | 2006-01 em diante | [scr_sub_regiao](datasets/scr_sub_regiao.md) |
-| `pix_municipio_transacoes` | Transações Pix liquidadas por município, do lado do pagador e do recebedor | API Olinda | 2020-11 em diante | [pix_municipio_transacoes](datasets/pix_municipio_transacoes.md) |
+| `scr-sub-regiao` | Carteira de crédito do SCR por sub-região (dois primeiros dígitos do CEP) e classe de risco | API Olinda | 2006-01 em diante | [scr-sub-regiao](datasets/scr-sub-regiao.md) |
+| `pix-municipio-transacoes` | Transações Pix liquidadas por município, do lado do pagador e do recebedor | API Olinda | 2020-11 em diante | [pix-municipio-transacoes](datasets/pix-municipio-transacoes.md) |
 | `expectativas-mensais` | Focus: expectativas de mercado mensais (inflação, câmbio, produção e desocupação) | API Olinda | 2000-01 em diante | [expectativas-mensais](datasets/expectativas-mensais.md) |
 | `expectativas-anuais` | Focus: expectativas anuais (inflação, PIB, câmbio, contas externas e fiscais) | API Olinda | 1999-04 em diante | [expectativas-anuais](datasets/expectativas-anuais.md) |
 | `expectativas-trimestrais` | Focus: expectativas trimestrais (PIB, IPCA, câmbio e desocupação) | API Olinda | 2001-11 em diante | [expectativas-trimestrais](datasets/expectativas-trimestrais.md) |
@@ -35,11 +35,11 @@ O `bcb-microdados-fetcher` coleta conjuntos de dados abertos do Banco Central do
 - **SCR por sub-região e Pix** saem pela API OData Olinda, um mês por consulta. O Pix publica também o mês corrente, ainda incompleto.
 - **Focus (expectativas de mercado) e taxas de juros** saem pelos conjuntos de entidades do Olinda (`Expectativas` v1 e `taxaJuros` v2), que a API serve por consulta, sem `ETag`, sem `Last-Modified` e sem `HEAD`. O fetcher pagina por intervalo da data (nunca por `$skip`, que fica lento em deslocamentos altos), guarda um arquivo por conjunto e ano e, a cada execução, rebaixa só os 14 dias que antecedem a última data guardada, para pegar revisões. As estatísticas do Focus são de todo dia útil (o relatório sai às segundas-feiras); as taxas de juros saem em janelas de 5 dias úteis.
 
-O fetcher guarda cada versão baixada com a data de coleta no nome (`<arquivo>@AAAAMMDD`). O lake converte a versão mais recente de cada arquivo. Os conjuntos do Olinda (Focus e taxas de juros) têm uma pasta cada, com um arquivo por ano (`<conjunto>_<ano>@AAAAMMDD.json`; as dimensões, `<conjunto>@AAAAMMDD.json`). O Olinda não informa a data de modificação, então o carimbo é o dia da coleta que mudou o conteúdo: o fetcher grava uma versão nova do ano só quando as linhas mudaram e mantém as anteriores.
+Cada dataset tem uma pasta própria no bruto, com o nome do dataset, e o arquivo leva o mesmo prefixo: `<dataset>/<dataset>_<período>[@AAAAMMDD].<ext>` (`estban-agencia/estban-agencia_2024-06@20261101.zip`, `scr/scr_2024@20261101.zip`, `pix-municipio-transacoes/pix-municipio-transacoes_2025-09.json`). O fetcher guarda cada versão baixada com a data de coleta no nome (`@AAAAMMDD`); o Pix e o SCR por sub-região, que o Olinda serve sem data de modificação, ficam sem carimbo e são regravados quando o conteúdo muda. O lake converte a versão mais recente de cada arquivo. Os conjuntos do Olinda (Focus e taxas de juros) têm uma pasta cada, com um arquivo por ano (`<conjunto>_<ano>@AAAAMMDD.json`; as dimensões, `<conjunto>@AAAAMMDD.json`). O Olinda não informa a data de modificação, então o carimbo é o dia da coleta que mudou o conteúdo: o fetcher grava uma versão nova do ano só quando as linhas mudaram e mantém as anteriores.
 
 ## Como os conjuntos se relacionam
 
-- **Cosif × ESTBAN.** A ESTBAN é um subsistema do Cosif: cada verbete agrega contas do balancete 4010, aberto por município (ou agência). Os totais por instituição deveriam se aproximar, mas não coincidem; veja os cuidados de uso da [ESTBAN por município](datasets/estban_municipio.md).
+- **Cosif × ESTBAN.** A ESTBAN é um subsistema do Cosif: cada verbete agrega contas do balancete 4010, aberto por município (ou agência). Os totais por instituição deveriam se aproximar, mas não coincidem; veja os cuidados de uso da [ESTBAN por município](datasets/estban-municipio.md).
 - **SCR.data × SCR por sub-região.** As duas bases vêm do documento 3040 (SCR). O SCR.data detalha mais recortes e está em reais; o SCR por sub-região está em **milhares de reais** e abre por CEP e classe de risco. Os totais por tipo de cliente ficam entre 0,89 e 1,01 um do outro.
 - **Focus × Focus Top 5.** Os conjuntos `expectativas-top5-*` repetem os indicadores dos conjuntos completos, mas só com o grupo Top 5, por horizonte (`tipo_calculo`); não se somam nem se comparam sem filtrar a mesma data e o mesmo período. A dimensão `expectativas-datas-referencia` traz as datas de referência desses rankings.
 - **`juros-mensal` × `juros-diaria`.** As seis modalidades de financiamento imobiliário aparecem nos dois, com os mesmos números (a consulta unificada do BCB inclui as modalidades mensais): use um ou outro, não os dois juntos.
@@ -49,12 +49,12 @@ O fetcher guarda cada versão baixada com a data de coleta no nome (`<arquivo>@A
 
 | Desde | Mudança | Afeta |
 |---|---|---|
-| até 1988-12 | Valores em cruzado (Cz$) | `cosif`, `estban_*` |
-| 1989-01 | Cruzado novo (NCz$) | `cosif`, `estban_*` |
-| 1990-03 | Cruzeiro (Cr$) | `cosif`, `estban_*` |
-| 1993-08 | Cruzeiro real (CR$) | `cosif`, `estban_*` |
-| 1994-07 | Real (R$) | `cosif`, `estban_*` |
-| 2016-06 | Limite de identificação do SCR cai de R$ 1.000 para R$ 200 | `scr`, `scr_sub_regiao` |
+| até 1988-12 | Valores em cruzado (Cz$) | `cosif`, `estban-*` |
+| 1989-01 | Cruzado novo (NCz$) | `cosif`, `estban-*` |
+| 1990-03 | Cruzeiro (Cr$) | `cosif`, `estban-*` |
+| 1993-08 | Cruzeiro real (CR$) | `cosif`, `estban-*` |
+| 1994-07 | Real (R$) | `cosif`, `estban-*` |
+| 2016-06 | Limite de identificação do SCR cai de R$ 1.000 para R$ 200 | `scr`, `scr-sub-regiao` |
 | 2025-01 | Novo plano de contas Cosif (contas de 10 dígitos) | `cosif` |
 | 2025-01 | Ativo problemático passa a considerar só operações marcadas pelas instituições (característica especial 19) | `scr` |
 

@@ -43,9 +43,7 @@ def _csv(com_linhas: bool = True, *, municipio: bool = False) -> bytes:
     return (cab + (linha if com_linhas else "")).encode("latin-1")
 
 
-def _fontes(
-    tmp_path: Path, dataset: str = "estban-agencia"
-) -> tuple[Path, Path, Path]:
+def _fontes(tmp_path: Path, dataset: str = "estban-agencia") -> tuple[Path, Path, Path]:
     """``(raiz do bruto, pasta do dataset, lake)``: ``raw/bcb-microdados/<dataset>``.
 
     A auditoria lê ``<fonte>/<pasta>/arquivo``: com o bruto fora de

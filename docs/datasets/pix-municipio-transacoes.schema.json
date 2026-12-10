@@ -1,6 +1,6 @@
 {
   "fonte": "bcb-microdados",
-  "dataset": "pix_municipio_transacoes",
+  "dataset": "pix-municipio-transacoes",
   "gerado_em": "2026-11-07T21:19:42+00:00",
   "particoes": [
     "ano",

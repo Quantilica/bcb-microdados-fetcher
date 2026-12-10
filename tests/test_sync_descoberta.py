@@ -65,7 +65,10 @@ def test_falha_de_descoberta_vai_ao_log_em_error(
     registros = [r for r in caplog.records if r.levelno == logging.ERROR]
     # o apelido reúne os dois grupos da ESTBAN: uma falha por grupo
     assert len(registros) == 2
-    assert {"grupo estban-agencia" in r.getMessage() for r in registros} == {True, False}
+    assert {"grupo estban-agencia" in r.getMessage() for r in registros} == {
+        True,
+        False,
+    }
     assert all("503" in r.getMessage() for r in registros)
 
 

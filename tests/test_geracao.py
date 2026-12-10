@@ -263,7 +263,14 @@ def _sync_estban(
     try:
         res = CliRunner().invoke(
             app,
-            ["sync", "estban-agencia", "-o", str(tmp_path), "--summary-json", str(resumo)],
+            [
+                "sync",
+                "estban-agencia",
+                "-o",
+                str(tmp_path),
+                "--summary-json",
+                str(resumo),
+            ],
         )
     finally:
         cliente.close()
