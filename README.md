@@ -43,8 +43,11 @@ quantilica bcb-microdados check
 # Sincronizar arquivos para o diretório local bruto
 quantilica bcb-microdados sync -o /data/bcb-microdados
 
-# Só o Focus e as taxas de juros (sync incremental: rebaixa os últimos 14 dias)
+# Só o Focus e as taxas de juros (sync incremental: rebaixa os últimos 14 dias).
+# `expectativas` (ou `focus`) e `juros` (ou `taxas_juros`) são apelidos que reúnem
+# os conjuntos `expectativas-*` e `juros-*`; cada conjunto também é um grupo.
 quantilica bcb-microdados sync expectativas juros -o /data/bcb-microdados
+quantilica bcb-microdados sync expectativas-selic juros-mensal -o /data/bcb-microdados
 
 # Converter acervo bruto para o Universal Hive Parquet Lake
 quantilica bcb-microdados convert -i /data/bcb-microdados --lake /data/lake
