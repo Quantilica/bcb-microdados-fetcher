@@ -29,7 +29,7 @@ dataset:
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-11-07
-  versao_fetcher: 0.3.3
+  versao_fetcher: 0.9.0
 ---
 
 # Transações Pix por município
@@ -61,7 +61,7 @@ Estatística do BCB sobre as transações Pix liquidadas, consolidadas por munic
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-11-07 |
-| Versão do fetcher | 0.3.3 |
+| Versão do fetcher | 0.9.0 |
 
 ## Origem e coleta
 

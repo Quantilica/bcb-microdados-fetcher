@@ -33,7 +33,7 @@ dataset:
     - {desde: 2016-06, mudanca: "o limite de identificação das operações cai de R$ 1.000 para R$ 200"}
     - {desde: 2025-01, mudanca: "ativo problemático passa a considerar só operações marcadas pelas instituições (característica especial 19)"}
   revisado_em: 2026-11-07
-  versao_fetcher: 0.3.3
+  versao_fetcher: 0.9.0
 ---
 
 # SCR.data — carteira de crédito
@@ -67,7 +67,7 @@ O Sistema de Informações de Créditos (SCR) recebe das instituições financei
 | Dados pessoais | nenhum |
 | Eras | 2016-06: o limite de identificação das operações cai de R$ 1.000 para R$ 200; 2025-01: ativo problemático passa a considerar só operações marcadas pelas instituições (característica especial 19) |
 | Revisado em | 2026-11-07 |
-| Versão do fetcher | 0.3.3 |
+| Versão do fetcher | 0.9.0 |
 
 ## Origem e coleta
 

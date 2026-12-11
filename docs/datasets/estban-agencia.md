@@ -27,7 +27,7 @@ dataset:
     - {desde: 1994-07, mudanca: "valores em real (R$)"}
     - {desde: 2022-07, mudanca: "12 verbetes deixam de ser publicados; 167+168 passa a 167 e 461+462+463+467+468 passa a 461+467+468"}
   revisado_em: 2026-11-07
-  versao_fetcher: 0.4.0
+  versao_fetcher: 0.9.0
 ---
 
 # ESTBAN por agência
@@ -59,7 +59,7 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 | Dados pessoais | nenhum |
 | Eras | 1989-01: valores em cruzado novo (NCz$); antes, cruzado (Cz$); 1990-03: valores em cruzeiro (Cr$); 1993-08: valores em cruzeiro real (CR$); 1994-07: valores em real (R$); 2022-07: 12 verbetes deixam de ser publicados; 167+168 passa a 167 e 461+462+463+467+468 passa a 461+467+468 |
 | Revisado em | 2026-11-07 |
-| Versão do fetcher | 0.4.0 |
+| Versão do fetcher | 0.9.0 |
 
 ## Origem e coleta
 

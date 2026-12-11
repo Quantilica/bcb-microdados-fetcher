@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.9.0] - 2026-12-10
+
 ### Alterado
 
 - **Ids em kebab para a ESTBAN, o SCR e o Pix.** O grupo do catálogo, a pasta do bruto e o dataset do lake passam a ter o mesmo nome, na gramática dos identificadores (minúsculas, dígitos e hífen): `estban_agencia` vira `estban-agencia`, `estban_municipio` vira `estban-municipio`, `pix_municipio_transacoes` vira `pix-municipio-transacoes` e `scr_sub_regiao` vira `scr-sub-regiao`. O `scr` mantém o id e a pasta. O `alias` do `_dataset.json` não muda (o id com `-` trocado por `_`).

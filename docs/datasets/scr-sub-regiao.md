@@ -29,7 +29,7 @@ dataset:
     - {desde: 2025-01, mudanca: "a classe de risco deixa de ser publicada (coluna risco vazia)"}
     - {desde: 2026-01, mudanca: "a classe de risco volta preenchida com N/D"}
   revisado_em: 2026-11-07
-  versao_fetcher: 0.3.3
+  versao_fetcher: 0.9.0
 ---
 
 # SCR por sub-região
@@ -61,7 +61,7 @@ Publicação do BCB com a carteira de crédito do Sistema de Informações de Cr
 | Dados pessoais | nenhum |
 | Eras | 2016-06: o limite de identificação das operações do SCR cai de R$ 1.000 para R$ 200; 2025-01: a classe de risco deixa de ser publicada (coluna risco vazia); 2026-01: a classe de risco volta preenchida com N/D |
 | Revisado em | 2026-11-07 |
-| Versão do fetcher | 0.3.3 |
+| Versão do fetcher | 0.9.0 |
 
 ## Origem e coleta
 
