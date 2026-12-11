@@ -7,6 +7,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.9.1] - 2026-12-10
+
+### Corrigido
+
+- **`inventory()` do COSIF voltava a falhar com o `quantilica-core` publicado.** A 0.9.0 declarava o motivo `vazio` para os meses do COSIF sem linha de dados, valor que só uma versão do `quantilica-core` ainda não publicada aceita; com o core 0.31.0 o `inventory()` levantava `Invalid skip_reason 'vazio'`. A 0.9.1 retira essa mudança (volta o comportamento da 0.8.0 para esses meses) e a correção volta numa versão que exija o core que traz o motivo.
+
 ## [0.9.0] - 2026-12-10
 
 ### Alterado
