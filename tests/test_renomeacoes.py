@@ -217,7 +217,10 @@ def test_nomes_reais_do_bruto(capsys: pytest.CaptureFixture[str]) -> None:
                     f"  bcb-microdados/{pasta}: {dados} arquivo(s) de dados, "
                     f"{sidecars} manifesto(s), {mudam} renomeado(s)"
                 )
-    assert pares, "nenhum arquivo legado encontrado"
+    if not pares:
+        # o acervo já foi renomeado: a regra é idempotente (nenhum nome muda)
+        assert all(renomear(n) is None for nomes in por_pasta.values() for n in nomes)
+        return
     # nenhum par colidindo e nenhum novo igual a um nome já existente
     assert len(set(pares.values())) == len(pares)
     assert not set(pares.values()) & todos

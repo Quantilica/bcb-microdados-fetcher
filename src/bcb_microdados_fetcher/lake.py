@@ -233,6 +233,65 @@ def _preamble_skip(csv_path: Path, prefixes: tuple[str, ...]) -> int:
     return 0
 
 
+#: prefixos que marcam a linha de cabecalho do COSIF (o preambulo vem antes dela)
+_COSIF_HEADER_PREFIXES = ("#DATA_BASE", "#DATA", "DATA;", "DATA_BASE", "#")
+#: acima deste tamanho (descomprimido) um membro nunca e tratado como vazio
+_EMPTY_MEMBER_MAX = 64 * 1024
+#: linha-aviso que o BCB grava no lugar dos dados de um segmento sem movimento
+_NO_DATA_MARK = "NAO EXISTE DADOS"
+
+
+def _is_data_line(line: str) -> bool:
+    """Linha nao vazia e que nao e o aviso de "sem dados"."""
+    stripped = line.strip()
+    return bool(stripped) and _NO_DATA_MARK not in stripped.upper()
+
+
+def _csv_text_has_rows(text: str, prefixes: tuple[str, ...]) -> bool:
+    """Ha linha de dados depois do cabecalho? (mesma regra do ``_preamble_skip``).
+
+    A linha-aviso "NAO EXISTE DADOS PARA ESTE SEGMENTO" (consorcios de 2009 e
+    2010) nao conta como dado.
+    """
+    lines = text.splitlines()
+    header = next(
+        (
+            i
+            for i, line in enumerate(lines[:15])
+            if any(line.strip().startswith(p) for p in prefixes)
+        ),
+        0,
+    )
+    return any(_is_data_line(line) for line in lines[header + 1 :])
+
+
+def _cosif_is_header_only(raw_file: Path) -> bool:
+    """O BCB publica meses sem dados (ex.: consorcios 1988-07 a 1991-08) como CSV
+    so com preambulo e cabecalho, ou com a linha-aviso no lugar dos dados.
+    ``True`` se todo membro e assim; qualquer problema de leitura devolve
+    ``False`` (o conversor reporta o erro)."""
+    try:
+        names = _csv_member_names(raw_file)
+        if names is None:
+            if raw_file.stat().st_size > _EMPTY_MEMBER_MAX:
+                return False
+            blobs = [raw_file.read_bytes()]
+        elif not names:
+            return False
+        else:
+            blobs = []
+            with zipfile.ZipFile(raw_file) as zf:
+                for name in names:
+                    if zf.getinfo(name).file_size > _EMPTY_MEMBER_MAX:
+                        return False
+                    blobs.append(zf.read(name))
+    except (OSError, zipfile.BadZipFile, KeyError):
+        return False
+    return not any(
+        _csv_text_has_rows(b.decode("latin-1"), _COSIF_HEADER_PREFIXES) for b in blobs
+    )
+
+
 def _scan(
     csv_path: Path,
     *,
@@ -847,7 +906,9 @@ class BcbMicrodadosLakeConverter:
 
         Segue a mesma divisão do ``convert``: as versões anteriores de um arquivo
         (``@AAAAMMDD`` menor) vêm como ``superado``; o que nenhum conjunto reivindica
-        (documento, imagem, arquivo temporário) vem como ``nao_tabular``. Os sidecars
+        (documento, imagem, arquivo temporário) vem como ``nao_tabular``; o COSIF de um
+        mês sem nenhuma linha de dados (só preâmbulo e cabeçalho, ou só a linha-aviso
+        "NAO EXISTE DADOS PARA ESTE SEGMENTO") vem como ``vazio``. Os sidecars
         ``.manifest.json`` não são dados e ficam de fora.
         """
         input_path = Path(input_dir)
@@ -867,6 +928,10 @@ class BcbMicrodadosLakeConverter:
             dataset = _dataset_do_bruto(path)
             if dataset is None:
                 planned.append(Planned(path, skip_reason="nao_tabular"))
+            elif dataset == "cosif" and _cosif_is_header_only(path):
+                # mes publicado so com cabecalho (ou so com a linha-aviso de
+                # "sem dados"): nao ha o que converter
+                planned.append(Planned(path, dataset=dataset, skip_reason="vazio"))
             else:
                 planned.append(Planned(path, dataset=dataset))
         return planned
@@ -1120,7 +1185,7 @@ def _cosif_build(csv_path: Path, name: str) -> tuple[pl.LazyFrame, CosifInfo] | 
 
     ``None`` para arquivo sem linhas ou marcador de mes sem dados.
     """
-    skip = _preamble_skip(csv_path, ("#DATA_BASE", "#DATA", "DATA;", "DATA_BASE", "#"))
+    skip = _preamble_skip(csv_path, _COSIF_HEADER_PREFIXES)
     lf = _scan(
         csv_path,
         skip_rows=skip,

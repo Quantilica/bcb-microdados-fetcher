@@ -7,6 +7,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.9.2] - 2026-12-11
+
+### Corrigido
+
+- `lake`: os meses do COSIF sem nenhuma linha de dados não geram Parquet por não terem o que converter: os publicados só com cabeçalho (consórcios de 1988-07 a 1991-08, 38 arquivos, e cooperativas de 1988-07 a 1988-11, 5 arquivos) e os de 2009 a 2017 cujo CSV traz só a linha "NAO EXISTE DADOS PARA ESTE SEGMENTO" (no acervo atual são 218 arquivos ao todo, de consórcios, liquidação, conglomerados e cooperativas). Antes ficavam sem Parquet e sem motivo, e a auditoria do lake os acusava; agora o `inventory()` declara cada um como ignorado com o motivo `vazio`, sem alterar o que já era convertido. Exige `quantilica-core` com o motivo `vazio` (release do núcleo antes deste).
+- **Token de trimestre sem zero à esquerda.** O ramo de partição trimestral do `storage.py` gravava `AAAA-T03`; a convenção do projeto é `AAAA-T3`. Nenhum dataset desta fonte tem partição trimestral e nenhum arquivo do acervo tem o token com zero, então não há o que renomear: é só a correção do código para o dia em que um conjunto trimestral entrar.
+
+### Alterado
+
+- Piso de `quantilica-core` sobe de 0.25.0 para 0.32.0 (motivo de exclusão `vazio` em `SKIP_REASONS`), na dependência base e no extra `docs`.
+
+
 ## [0.9.1] - 2026-12-10
 
 ### Corrigido

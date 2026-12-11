@@ -523,3 +523,102 @@ def test_olinda_json_sem_value_ou_multi_mes_e_erro(tmp_path: Path) -> None:
     )
     res = converter.convert(tmp_path / "raw", tmp_path / "lake", force=True)
     assert len(res.errors) == 1 and "períodos" in res.errors[0]
+
+
+_COSIF_CABECALHO = (
+    "Balancete/Balanco Geral (Documentos: 4010)\nData de geracao dos dados: 2015\n"
+    "Fonte: Instituicoes financeiras\nMoeda: Cruzado (Cz$)\n"
+    "#DATA_BASE;DOCUMENTO;CNPJ;AGENCIA;NOME_INSTITUICAO;COD_CONGL;NOME_CONGL;"
+    "TAXONOMIA;CONTA;NOME_CONTA;SALDO\n"
+)
+
+
+def _zip_cosif(path: Path, member: str, csv: str) -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(member, csv.encode("cp1252"))
+
+
+def test_inventory_cosif_so_cabecalho_e_ignorado_com_motivo(tmp_path: Path) -> None:
+    from quantilica.core.lake import converter_inventory
+
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    vazio = raw / "cosif_consorcios_1988-07@20230509.zip"
+    cheio = raw / "cosif_consorcios_1992-01@20230509.zip"
+    _zip_cosif(vazio, "198807CONSORCIOS.CSV", _COSIF_CABECALHO)
+    _zip_cosif(
+        cheio,
+        "199201CONSORCIOS.CSV",
+        _COSIF_CABECALHO + "199201;4010;1;0001;BANCO;0;N;0;11112222;CAIXA;1,50\n",
+    )
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    res = converter.convert(tmp_path / "raw", lake)
+    assert not res.errors
+    assert res.converted == 1  # so o mes com dados vira Parquet
+    parquets = list((lake / "bcb-microdados" / "cosif").rglob("*.parquet"))
+    assert len(parquets) == 1
+    assert "1992" in parquets[0].name and "1988" not in parquets[0].name
+
+    inv = converter_inventory(converter, raw)
+    assert inv is not None
+    assert [(p.path.name, p.skip_reason) for p in inv if p.skip_reason] == [
+        (vazio.name, "vazio")
+    ]
+    assert [(p.path.name, p.dataset) for p in inv if not p.skip_reason] == [
+        (cheio.name, "cosif")
+    ]
+
+
+_COSIF_AVISO = (
+    "Balancete Patrimonial (Codigo documento 4010)\nData de geracao: 09/12/2009\n"
+    "Fonte: Instituicoes financeiras\n"
+    "DATA;CNPJ;NOME INSTITUICAO;ATRIBUTO;DOCUMENTO;CONTA;NOME CONTA;SALDO\n"
+    "200901 ******** NAO EXISTE DADOS PARA ESTE SEGMENTO DATA******************** H\n"
+)
+
+
+def test_cosif_so_com_linha_aviso_e_vazio_e_nao_vira_parquet(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    aviso = raw / "cosif_consorcios_2009-01@20230509.zip"
+    _zip_cosif(aviso, "200901CONSORCIOS.CSV", _COSIF_AVISO)
+    inv = converter.inventory(tmp_path / "raw")
+    assert [(p.path.name, p.skip_reason) for p in inv] == [(aviso.name, "vazio")]
+
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    res = converter.convert(tmp_path / "raw", lake)
+    assert not res.errors and res.converted == 0
+    assert not list(lake.rglob("*.parquet"))
+
+
+def test_cosif_com_dados_e_aviso_nao_e_vazio(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    _zip_cosif(
+        raw / "cosif_consorcios_2009-02@20230509.zip",
+        "200902CONSORCIOS.CSV",
+        _COSIF_AVISO + "200902;1;BANCO;ATR;4010;11112222;CAIXA;1,50\n",
+    )
+    inv = converter.inventory(tmp_path / "raw")
+    assert [(p.dataset, p.skip_reason) for p in inv] == [("cosif", None)]
+
+
+def test_inventory_cosif_csv_solto_membro_grande_e_zip_ruim(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    (raw / "cosif_bancos_1988-07@20230509.csv").write_bytes(
+        _COSIF_CABECALHO.encode("cp1252")
+    )
+    (raw / "cosif_bancos_1988-08@20230509.zip").write_bytes(b"PK\x03\x04lixo")
+    grande = _COSIF_CABECALHO + "x" * (70 * 1024) + "\n"
+    _zip_cosif(raw / "cosif_bancos_1988-09@20230509.zip", "198809BANCOS.CSV", grande)
+    inv = converter.inventory(tmp_path / "raw")
+    assert len(inv) == 3
+    nomes = [p.path.name for p in inv if p.skip_reason == "vazio"]
+    assert nomes == ["cosif_bancos_1988-07@20230509.csv"]
+
+
+def test_inventory_dir_inexistente(tmp_path: Path) -> None:
+    assert converter.inventory(tmp_path / "nada") == []
