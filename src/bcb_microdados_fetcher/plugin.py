@@ -282,7 +282,7 @@ def convert(
     try:
         from bcb_microdados_fetcher import lake
     except ImportError as exc:
-        raise RuntimeError(
+        raise ImportError(
             "Conversão para o lake requer o extra 'analysis'. "
             "Instale com: quantilica install bcb-microdados --extra analysis"
         ) from exc
