@@ -10,6 +10,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Corrigido
 
 - `convert` sem o extra `analysis` sai com código 1 e a instrução de instalação, sem traceback: a falta do extra volta a ser `ImportError`, que o `convert` do SDK trata.
+- **Piso real do `polars`.** O extra `analysis` passa de `polars>=1.0.0` para `polars>=1.31.0`: nas versões anteriores a suíte falha. O `typer` do grupo de desenvolvimento sobe de `>=0.15.0` para `>=0.15.4`, primeira versão que renderiza o `--help` com o `click` atual.
 
 ## [0.9.2] - 2026-12-11
 

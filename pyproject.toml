@@ -30,7 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 analysis = [
-    "polars>=1.0.0",
+    "polars>=1.31.0",
     "quantilica-analytics>=0.16.0",
 ]
 
@@ -61,7 +61,7 @@ dev = [
     "pytest-cov",
     "quantilica-cli>=0.33.0",
     "quantilica-core[docs]>=0.32.0",
-    "typer>=0.15.0",
+    "typer>=0.15.4",
     "rich>=13.0.0",
 ]
 
