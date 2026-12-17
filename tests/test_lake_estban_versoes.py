@@ -279,7 +279,7 @@ def test_parquet_vazio_tem_o_esquema_do_cheio(tmp_path: Path, municipio: bool) -
         f"DESCRIBE SELECT * FROM read_parquet(['{cheio}', '{vazio}'], "
         "union_by_name=true)"
     ).fetchall()
-    assert {n: t for n, t, *_ in tipos}["data_base"] == "BIGINT"
+    assert {n: t for n, t, *_ in tipos}["competencia"] == "DATE"
     assert not check_dataset(ds)
 
 

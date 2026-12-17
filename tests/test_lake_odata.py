@@ -9,6 +9,7 @@ from typing import Any
 import polars as pl
 import pytest
 from quantilica.analytics.lake import check_dataset
+from quantilica.analytics.lake_nomes import chave_de_casamento
 from quantilica.core.lake import Planned
 
 from bcb_microdados_fetcher.client import olinda_page_fetcher
@@ -18,7 +19,7 @@ from bcb_microdados_fetcher.lake import (
 )
 from bcb_microdados_fetcher.lake import (
     ODATA_DATASETS,
-    _snake,
+    contrato,
     converter,
 )
 from bcb_microdados_fetcher.odata_sync import (
@@ -113,7 +114,13 @@ def test_fidelidade_nenhuma_coluna_nem_linha_e_perdida(
     converter.convert(raw, lake)
     for dataset, (fixture, ano) in FONTES.items():
         linhas = _linhas(fixture)
-        colunas_da_fonte = {_snake(c) for r in linhas for c in r}
+        # cada coluna da fonte vira a coluna do contrato que a declara (nome_na_fonte)
+        nomes = {
+            chave_de_casamento(fonte): campo.name
+            for campo in contrato(dataset).fields
+            for fonte in campo.nome_na_fonte
+        }
+        colunas_da_fonte = {nomes[chave_de_casamento(c)] for r in linhas for c in r}
         df = pl.read_parquet(next(_dataset_dir(lake, dataset).rglob("*.parquet")))
         assert set(df.columns) == colunas_da_fonte, dataset  # a partição não é coluna
         assert df.height == len(linhas), dataset
@@ -128,16 +135,20 @@ def test_nulos_e_valores_da_fonte_chegam_intactos(raw: Path, tmp_path: Path) -> 
     df = pl.read_parquet(
         next(_dataset_dir(lake, "expectativas-selic").rglob("*.parquet"))
     )
-    chave = ["data", "reuniao", "base_calculo"]
-    esperado = {(r["Data"], r["Reuniao"], r["baseCalculo"]): r for r in selic}
+    chave = ["data_expectativa", "reuniao", "codigo_base_calculo"]
+    esperado = {(r["Data"], r["Reuniao"], str(r["baseCalculo"])): r for r in selic}
     for linha in df.iter_rows(named=True):
         fonte = esperado[
-            (linha["data"].isoformat(), linha["reuniao"], linha["base_calculo"])
+            (
+                linha["data_expectativa"].isoformat(),
+                linha["reuniao"],
+                linha["codigo_base_calculo"],
+            )
         ]
         assert linha["media"] == fonte["Media"]
         assert linha["mediana"] == fonte["Mediana"]
         assert linha["desvio_padrao"] == fonte["DesvioPadrao"]
-        assert linha["numero_respondentes"] == fonte["numeroRespondentes"]
+        assert linha["quantidade_respondentes"] == fonte["numeroRespondentes"]
     assert df.select(chave).unique().height == df.height  # a chave natural é única
 
 
@@ -151,22 +162,24 @@ def test_tipos(raw: Path, tmp_path: Path) -> None:
         )
 
     selic = esquema("expectativas-selic")
-    assert selic["data"] == pl.Date and selic["media"] == pl.Float64
-    assert (
-        selic["numero_respondentes"] == pl.Int64 and selic["base_calculo"] == pl.Int64
-    )
+    assert selic["data_expectativa"] == pl.Date and selic["media"] == pl.Float64
+    assert selic["quantidade_respondentes"] == pl.Int32
+    assert selic["codigo_base_calculo"] == pl.String  # código, não contagem
     assert selic["reuniao"] == pl.String and selic["indicador"] == pl.String
     # o Top 5 da Selic tem colunas em minúsculas e o coeficiente de variação
     assert esquema("expectativas-top5-selic")["coeficiente_variacao"] == pl.Float64
-    assert esquema("expectativas-anuais")["data_referencia"] == pl.String  # "11/2028"
+    assert esquema("expectativas-anuais")["ano_projetado"] == pl.Int32
+    assert esquema("expectativas-mensais")["competencia_projetada"] == pl.Date
     diaria = esquema("juros-diaria")
-    assert diaria["inicio_periodo"] == pl.Date and diaria["fim_periodo"] == pl.Date
+    assert diaria["data_inicio_periodo"] == pl.Date
+    assert diaria["data_fim_periodo"] == pl.Date
     assert diaria["codigo_segmento"] == pl.String  # código com zeros à esquerda é texto
-    assert diaria["cnpj8"] == pl.String and diaria["posicao"] == pl.Int64
-    assert diaria["taxa_juros_ao_mes"] == pl.Float64
-    assert esquema("juros-mensal")["ano_mes"] == pl.String
+    assert diaria["cnpj_basico"] == pl.String and diaria["posicao"] == pl.Int32
+    assert diaria["percentual_juros_ao_mes"] == pl.Float64
+    mensal = esquema("juros-mensal")
+    assert mensal["competencia"] == pl.Date and mensal["data_mes"] == pl.Date
     dim = esquema("expectativas-datas-referencia")
-    assert dim["data_referencia1"] == pl.Date
+    assert dim["data_referencia_1"] == pl.Date
 
 
 def test_juros_diaria_traz_os_codigos_que_a_outra_consulta_devolve_nulos(

@@ -1,4 +1,4 @@
-"""Brutos sintéticos do Cosif e retrato do lake, para a prova de equivalência.
+"""Brutos sintéticos do Cosif e retrato do lake, para os testes de regressão.
 
 ``build_raw`` monta ZIPs no formato real do bruto do fetcher
 (``cosif_<segmento>_<AAAA-MM>@<AAAAMMDD>.zip`` com CSV em cp1252), cobrindo o que o
@@ -10,12 +10,18 @@ esquema e ZIP com dois membros de esquemas diferentes no mesmo mês e segmento.
 ``snapshot`` descreve o lake, lendo cada Parquet direto (sem hive), por segmento e
 mês da data-base e, dentro do mês, por esquema (colunas e tipos): número de linhas,
 colunas, hash do conteúdo ordenado e uma amostra. Vale para as duas pastas
-(``segmento=/ano=`` do conversor antigo, com um Parquet por membro, e
-``segmento=/ano=/mes=``, com um por mês e esquema).
-``golden/lake_antes_do_agrupamento.json`` foi gerado pelo conversor de um
-Parquet por membro, antes da mudança:
+(``segmento=/ano=`` do layout antigo, com um Parquet por membro, e
+``segmento=/ano=/mes=``, com um por mês).
 
-    uv run --no-sync python -m tests.lake_fixtures --escrever-golden
+Dois retratos de referência ficam em ``golden/``:
+
+* ``lake_antes_do_agrupamento.json``: o conversor de um Parquet por membro, sem
+  contrato (colunas em texto e números soltos), antes do agrupamento. Serve só para
+  provar que o conversor tipado grava as mesmas linhas por mês;
+* ``lake_tipado.json``: o conversor atual, com o contrato de colunas. Regenere-o
+  (depois de rever o diff) com:
+
+      python -m tests.lake_fixtures --escrever-golden
 """
 
 from __future__ import annotations
@@ -28,7 +34,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-GOLDEN = Path(__file__).parent / "golden" / "lake_antes_do_agrupamento.json"
+GOLDEN = Path(__file__).parent / "golden" / "lake_tipado.json"
+GOLDEN_ANTIGO = Path(__file__).parent / "golden" / "lake_antes_do_agrupamento.json"
 
 _CAB_L11 = (
     "#DATA_BASE;DOCUMENTO;CNPJ;AGENCIA;NOME_INSTITUICAO;COD_CONGL;NOME_CONGL;"
@@ -153,6 +160,15 @@ def _sha(linhas: list[list[str]]) -> str:
     ).hexdigest()
 
 
+def _meses_do(df: Any) -> list[str]:
+    """Os meses ``AAAAMM`` da data-base: ``competencia`` (tipada) ou ``data_base``."""
+    import polars as pl
+
+    if "competencia" in df.columns:
+        return df["competencia"].dt.strftime("%Y%m").unique().to_list()
+    return df["data_base"].cast(pl.String).str.slice(0, 6).unique().to_list()
+
+
 def snapshot(lake_dir: Path) -> dict[str, Any]:
     """Retrato do cosif por segmento e mês, independente da pasta e dos arquivos."""
     import polars as pl
@@ -166,7 +182,7 @@ def snapshot(lake_dir: Path) -> dict[str, Any]:
         df = pl.read_parquet(arquivo, hive_partitioning=False)
         if "_origem" in df.columns:
             df = df.drop("_origem")
-        meses = df["data_base"].cast(pl.String).str.slice(0, 6).unique().to_list()
+        meses = _meses_do(df)
         assert len(meses) == 1, (arquivo, meses)  # um mês por arquivo, nas fixtures
         comp = meses[0]
         assert comp[:4] == str(chaves["ano"]), (arquivo, comp)
@@ -207,10 +223,18 @@ def contagem_de_arquivos(lake_dir: Path) -> dict[str, int]:
         seg = next(
             p.split("=", 1)[1] for p in arquivo.relative_to(base).parts if "=" in p
         )
-        comp = str(pl.read_parquet(arquivo, hive_partitioning=False)["data_base"][0])
-        chave = f"{seg}/{comp[:6]}"
+        comp = _meses_do(pl.read_parquet(arquivo, hive_partitioning=False))[0]
+        chave = f"{seg}/{comp}"
         saida[chave] = saida.get(chave, 0) + 1
     return dict(sorted(saida.items()))
+
+
+def linhas_por_mes(retrato: dict[str, Any]) -> dict[str, int]:
+    """Linhas por ``segmento/AAAAMM`` de um retrato (somando os esquemas do mês)."""
+    return {
+        periodo: sum(e["linhas"] for e in esquemas.values())
+        for periodo, esquemas in retrato.items()
+    }
 
 
 def _escrever_golden() -> None:

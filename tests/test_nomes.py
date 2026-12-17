@@ -23,7 +23,11 @@ from bcb_microdados_fetcher.constants import (  # noqa: E402
     JUROS_DATASETS,
     OLINDA_ODATA_DATASETS,
 )
-from bcb_microdados_fetcher.lake import ODATA_DATASETS, converter  # noqa: E402
+from bcb_microdados_fetcher.lake import (  # noqa: E402
+    ODATA_DATASETS,
+    contrato,
+    converter,
+)
 from bcb_microdados_fetcher.odata_sync import serialize_rows  # noqa: E402
 from bcb_microdados_fetcher.storage import DataRepository  # noqa: E402
 
@@ -70,10 +74,36 @@ def test_ligacao_um_para_um_entre_bruto_e_lake() -> None:
     assert problemas == []
 
 
+_EXEMPLO_DE_DATA = {
+    "ymd": "2026-01-02",
+    "mmaaaa": "01/2026",
+    "aaaamm": "2026-01",
+    "mmm-aaaa": "Jan-2026",
+}
+
+
+def _linha_valida(dataset: str) -> dict:
+    """Uma linha da fonte que o contrato do dataset aceita, uma coluna por campo."""
+    linha: dict = {}
+    for campo in contrato(dataset).fields:
+        fonte = campo.nome_na_fonte[0]
+        if campo.tipo == "date":
+            linha[fonte] = _EXEMPLO_DE_DATA[campo.formato]
+        elif campo.tipo == "bool":
+            linha[fonte] = campo.verdadeiro[0]
+        elif campo.tipo in ("int32", "int64"):
+            linha[fonte] = 1
+        elif campo.tipo == "float64":
+            linha[fonte] = 1.5
+        else:
+            linha[fonte] = "1"
+    return linha
+
+
 def test_conversor_grava_exatamente_o_que_declara(tmp_path: Path) -> None:
     raw = tmp_path / "raw"
     for spec in OLINDA_ODATA_DATASETS.values():
-        linha = {"Coluna": "x"}
+        linha = _linha_valida(spec.dataset)
         if spec.key is not None:
             linha[spec.key] = "2026-01" if spec.monthly_key else "2026-01-02"
         nome = spec.dataset + ("" if spec.key is None else "_2026")

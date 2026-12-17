@@ -1,0 +1,892 @@
+{
+ "contagem_de_arquivos": {
+  "bancos/199501": 1,
+  "bancos/202411": 1,
+  "bancos/202412": 1,
+  "bancos/202501": 1,
+  "conglomerados/200901": 1,
+  "cooperativas/202412": 1,
+  "prudencial/202606": 1
+ },
+ "convertidos": 10,
+ "lake": {
+  "bancos/199501": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "U",
+      "00000000",
+      "",
+      "",
+      "11112222",
+      "4010",
+      "1995-01-01",
+      "",
+      "CAIXA 0",
+      "BANCO AÇÃO S/A",
+      "cosif_1988",
+      "R$",
+      "",
+      "",
+      "",
+      "5555.50"
+     ],
+     [
+      "U",
+      "00000001",
+      "",
+      "",
+      "11112223",
+      "4010",
+      "1995-01-01",
+      "",
+      "CAIXA 1",
+      "D'AGUA CRÉDITO",
+      "cosif_1988",
+      "R$",
+      "",
+      "",
+      "",
+      "15556.50"
+     ],
+     [
+      "U",
+      "00000002",
+      "",
+      "",
+      "11112224",
+      "4010",
+      "1995-01-01",
+      "",
+      "CAIXA 2",
+      "COOP \"UNIÃO\"",
+      "cosif_1988",
+      "R$",
+      "",
+      "",
+      "",
+      "25557.50"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "90824139ffccfb6ab707681f0e76e64bcc2d13e5878e218bf0a7c3ee7403c8da",
+    "linhas": 6
+   }
+  },
+  "bancos/202411": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "",
+      "00000000",
+      "0001",
+      "0",
+      "11112222",
+      "4010",
+      "2024-11-01",
+      "NENHUM",
+      "CAIXA 0",
+      "BANCO AÇÃO S/A",
+      "cosif_1988",
+      "R$",
+      "0",
+      "",
+      "",
+      "1000.00"
+     ],
+     [
+      "",
+      "00000001",
+      "0001",
+      "0",
+      "11112223",
+      "4010",
+      "2024-11-01",
+      "NENHUM",
+      "CAIXA 1",
+      "D'AGUA CRÉDITO",
+      "cosif_1988",
+      "R$",
+      "0",
+      "",
+      "",
+      "1037.01"
+     ],
+     [
+      "",
+      "00000002",
+      "0001",
+      "0",
+      "11112224",
+      "4010",
+      "2024-11-01",
+      "NENHUM",
+      "CAIXA 2",
+      "COOP \"UNIÃO\"",
+      "cosif_1988",
+      "R$",
+      "0",
+      "",
+      "",
+      "1074.02"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "cd5005dc240e8d1729cd28f556caccef21bf29d88d6f1b71543b1a70ec90227b",
+    "linhas": 5
+   }
+  },
+  "bancos/202412": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "",
+      "00000100",
+      "0001",
+      "0",
+      "11112222",
+      "4010",
+      "2024-12-01",
+      "NENHUM",
+      "CAIXA 0",
+      "BANCO AÇÃO S/A",
+      "cosif_1988",
+      "R$",
+      "0",
+      "",
+      "",
+      "1000.00"
+     ],
+     [
+      "",
+      "00000101",
+      "0001",
+      "0",
+      "11112223",
+      "4010",
+      "2024-12-01",
+      "NENHUM",
+      "CAIXA 1",
+      "D'AGUA CRÉDITO",
+      "cosif_1988",
+      "R$",
+      "0",
+      "",
+      "",
+      "1037.01"
+     ],
+     [
+      "",
+      "00000102",
+      "0001",
+      "0",
+      "11112224",
+      "4010",
+      "2024-12-01",
+      "NENHUM",
+      "CAIXA 2",
+      "COOP \"UNIÃO\"",
+      "cosif_1988",
+      "R$",
+      "0",
+      "",
+      "",
+      "1074.02"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "f618c03b236f5b134543ef31ad1007c33f6743bb39fc203782c2c0c7e5d15c21",
+    "linhas": 9
+   }
+  },
+  "bancos/202501": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "",
+      "00000000",
+      "0001",
+      "0",
+      "1000000009",
+      "4010",
+      "2025-01-01",
+      "NENHUM",
+      "CAIXA 0",
+      "BANCO AÇÃO S/A",
+      "cosif_2025",
+      "R$",
+      "0",
+      "",
+      "",
+      "1000.00"
+     ],
+     [
+      "",
+      "00000001",
+      "0001",
+      "0",
+      "1000000010",
+      "4010",
+      "2025-01-01",
+      "NENHUM",
+      "CAIXA 1",
+      "D'AGUA CRÉDITO",
+      "cosif_2025",
+      "R$",
+      "0",
+      "",
+      "",
+      "1037.01"
+     ],
+     [
+      "",
+      "00000002",
+      "0001",
+      "0",
+      "1000000011",
+      "4010",
+      "2025-01-01",
+      "NENHUM",
+      "CAIXA 2",
+      "COOP \"UNIÃO\"",
+      "cosif_2025",
+      "R$",
+      "0",
+      "",
+      "",
+      "1074.02"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "9d8b055c69aa309728d7ed1114dc1d41d12f4eccf30dd408c65baf97c156939a",
+    "linhas": 4
+   }
+  },
+  "conglomerados/200901": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "G",
+      "",
+      "",
+      "00010045",
+      "10000007",
+      "4040",
+      "2009-01-01",
+      "BRADESCO",
+      "CIRCULANTE",
+      "",
+      "cosif_1988",
+      "R$",
+      "",
+      "",
+      "",
+      "363577595065.18"
+     ],
+     [
+      "G",
+      "",
+      "",
+      "00010045",
+      "90900000",
+      "4040",
+      "2009-01-01",
+      "BRADESCO",
+      "CONTROLE",
+      "",
+      "cosif_1988",
+      "R$",
+      "",
+      "",
+      "",
+      "-5840912.56"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "889b6abe654bff0434bca19ea5b99225bd9d3b39480feaa575c08734bbd1932f",
+    "linhas": 2
+   }
+  },
+  "cooperativas/202412": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "",
+      "00000000",
+      "",
+      "",
+      "11112222",
+      "4010",
+      "2024-12-01",
+      "",
+      "CAIXA 0",
+      "BANCO AÇÃO S/A",
+      "cosif_1988",
+      "R$",
+      "COOPERATIVAS DE CREDITO",
+      "",
+      "",
+      "200.25"
+     ],
+     [
+      "",
+      "00000001",
+      "",
+      "",
+      "11112223",
+      "4010",
+      "2024-12-01",
+      "",
+      "CAIXA 1",
+      "D'AGUA CRÉDITO",
+      "cosif_1988",
+      "R$",
+      "COOPERATIVAS DE CREDITO",
+      "",
+      "",
+      "201.25"
+     ],
+     [
+      "",
+      "00000002",
+      "",
+      "",
+      "11112224",
+      "4010",
+      "2024-12-01",
+      "",
+      "CAIXA 2",
+      "COOP \"UNIÃO\"",
+      "cosif_1988",
+      "R$",
+      "COOPERATIVAS DE CREDITO",
+      "",
+      "",
+      "202.25"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "5d16a40758fda00f2fe01c61d1957e55decb80228f8d7585187d5a1fd7364110",
+    "linhas": 8
+   }
+  },
+  "prudencial/202606": {
+   "atributo:String|cnpj_basico:String|codigo_agencia:String|codigo_conglomerado:String|codigo_conta:String|codigo_documento:String|competencia:Date|nome_conglomerado:String|nome_conta:String|nome_instituicao:String|plano_contas:String|simbolo_moeda:String|taxonomia:String|valor_realizavel_apos_3_meses:Decimal(precision=20, scale=2)|valor_realizavel_ate_3_meses:Decimal(precision=20, scale=2)|valor_saldo:Decimal(precision=20, scale=2)": {
+    "amostra": [
+     [
+      "",
+      "00000000",
+      "",
+      "C0080329",
+      "1000000009",
+      "4060",
+      "2026-06-01",
+      "X - PRUDENCIAL",
+      "Ativo",
+      "BCO DO BRASIL S.A.",
+      "cosif_2025",
+      "R$",
+      "CONGLOMERADO PRUDENCIAL",
+      "",
+      "",
+      "0.50"
+     ],
+     [
+      "",
+      "00000000",
+      "",
+      "C0080329",
+      "1000000009",
+      "4060",
+      "2026-06-01",
+      "X - PRUDENCIAL",
+      "Ativo",
+      "BCO DO BRASIL S.A.",
+      "cosif_2025",
+      "R$",
+      "CONGLOMERADO PRUDENCIAL",
+      "",
+      "",
+      "1.50"
+     ],
+     [
+      "",
+      "00000000",
+      "",
+      "C0080329",
+      "1000000009",
+      "4060",
+      "2026-06-01",
+      "X - PRUDENCIAL",
+      "Ativo",
+      "BCO DO BRASIL S.A.",
+      "cosif_2025",
+      "R$",
+      "CONGLOMERADO PRUDENCIAL",
+      "",
+      "",
+      "10.50"
+     ]
+    ],
+    "colunas": [
+     [
+      "atributo",
+      "String"
+     ],
+     [
+      "cnpj_basico",
+      "String"
+     ],
+     [
+      "codigo_agencia",
+      "String"
+     ],
+     [
+      "codigo_conglomerado",
+      "String"
+     ],
+     [
+      "codigo_conta",
+      "String"
+     ],
+     [
+      "codigo_documento",
+      "String"
+     ],
+     [
+      "competencia",
+      "Date"
+     ],
+     [
+      "nome_conglomerado",
+      "String"
+     ],
+     [
+      "nome_conta",
+      "String"
+     ],
+     [
+      "nome_instituicao",
+      "String"
+     ],
+     [
+      "plano_contas",
+      "String"
+     ],
+     [
+      "simbolo_moeda",
+      "String"
+     ],
+     [
+      "taxonomia",
+      "String"
+     ],
+     [
+      "valor_realizavel_apos_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_realizavel_ate_3_meses",
+      "Decimal(precision=20, scale=2)"
+     ],
+     [
+      "valor_saldo",
+      "Decimal(precision=20, scale=2)"
+     ]
+    ],
+    "conteudo_sha256": "2eb9359f5eeb02393af9a3023c4a225a47467a9d0fa79ba73789b7910bef21fb",
+    "linhas": 5201
+   }
+  }
+ }
+}

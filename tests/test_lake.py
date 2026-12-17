@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 
 import polars as pl
@@ -60,8 +62,14 @@ def test_convert_scr_secrecy(tmp_path: Path) -> None:
     (part_file,) = list((ds_dir / "ano=2024" / "mes=1").glob("*.parquet"))
     assert part_file.exists()
     df = pl.read_parquet(part_file)
-    assert df["sigilo"].to_list() == [True, False]
-    assert df["numero_de_operacoes"].to_list() == [None, 12.0]
+    assert df["em_sigilo"].to_list() == [True, False]
+    assert df["quantidade_operacoes"].to_list() == [None, 12]
+    assert df.schema["quantidade_operacoes"] == pl.Int32
+    assert df.schema["data_base"] == pl.Date
+    assert df["valor_carteira_ativa"].to_list() == [
+        Decimal("1500.50"),
+        Decimal("25000.00"),
+    ]
 
 
 def test_convert_estban_long_format(tmp_path: Path) -> None:
@@ -114,23 +122,26 @@ def test_convert_estban_long_format(tmp_path: Path) -> None:
     (part_mun,) = list((ds_mun / "ano=2024" / "mes=6").glob("*.parquet"))
     df_mun = pl.read_parquet(part_mun)
     assert df_mun.height == 4
-    assert df_mun["verbete_codigo"].to_list() == [
+    assert df_mun["codigo_verbete"].to_list() == [
         "110",
         "461+467+468",
         "141+142",
         "144+145+146",
     ]
-    assert df_mun["verbete_nome"][2] == (
+    assert df_mun["nome_verbete"][2] == (
         "correspondentes_no_exterior+correspondentes_no_pais"
     )
-    assert df_mun["valor"].to_list() == [50000, 12000, 7, 9]
+    assert df_mun["valor"].to_list() == [Decimal(v) for v in (50000, 12000, 7, 9)]
+    assert df_mun.schema["valor"] == pl.Decimal(20, 0)
     # contagem de agencias e atributo da linha, nao verbete
-    assert df_mun["agen_esperadas"].to_list() == [12] * 4
-    assert df_mun["agen_processadas"].to_list() == [11] * 4
-    assert df_mun["municipio"][0] == "SAO PAULO"
-    assert df_mun["moeda"].to_list() == ["R$"] * 4
-    assert df_mun.schema["cnpj"] == pl.String
-    assert df_mun["cnpj"][0] == "00000000"
+    assert df_mun["quantidade_agencias_esperadas"].to_list() == [12] * 4
+    assert df_mun["quantidade_agencias_processadas"].to_list() == [11] * 4
+    assert df_mun["nome_municipio"][0] == "SAO PAULO"
+    assert df_mun["simbolo_moeda"].to_list() == ["R$"] * 4
+    assert df_mun.schema["cnpj_basico"] == pl.String
+    assert df_mun["cnpj_basico"][0] == "00000000"
+    assert df_mun["codigo_municipio_ibge"][0] == "3550308"
+    assert df_mun["competencia"].to_list() == [dt.date(2024, 6, 1)] * 4
 
     # Verify agência
     ds_ag = lake_dir / "bcb-microdados" / "estban-agencia"
@@ -138,8 +149,8 @@ def test_convert_estban_long_format(tmp_path: Path) -> None:
     assert not errors_ag, f"check_dataset errors ag: {errors_ag}"
     (part_ag,) = list((ds_ag / "ano=2024" / "mes=6").glob("*.parquet"))
     df_ag = pl.read_parquet(part_ag)
-    assert df_ag["agencia"][0] == "00000000517569"
-    assert df_ag["cnpj"][0] == "00000000"
+    assert df_ag["cnpj_agencia"][0] == "00000000517569"
+    assert df_ag["cnpj_basico"][0] == "00000000"
 
 
 def test_convert_cosif_eras_and_plans(tmp_path: Path) -> None:
@@ -201,23 +212,27 @@ def test_convert_cosif_eras_and_plans(tmp_path: Path) -> None:
         (ds_cosif / "segmento=bancos" / "ano=2024" / "mes=12").glob("*.parquet")
     )
     df_2024 = pl.read_parquet(part_2024)
-    assert df_2024["plano"][0] == "cosif_1988"
-    assert df_2024["moeda"][0] == "R$"
-    assert df_2024["conta"][0] == "11112222"
+    assert df_2024["plano_contas"][0] == "cosif_1988"
+    assert df_2024["simbolo_moeda"][0] == "R$"
+    assert df_2024["codigo_conta"][0] == "11112222"
+    assert df_2024["valor_saldo"][0] == Decimal("123456.78")
+    assert df_2024["competencia"][0] == dt.date(2024, 12, 1)
 
     (part_1995,) = list(
         (ds_cosif / "segmento=bancos" / "ano=1995" / "mes=01").glob("*.parquet")
     )
     df_1995 = pl.read_parquet(part_1995)
-    assert df_1995["plano"][0] == "cosif_1988"
-    assert df_1995["conta"][0] == "11112222"
+    assert df_1995["plano_contas"][0] == "cosif_1988"
+    assert df_1995["codigo_conta"][0] == "11112222"
+    assert df_1995["atributo"][0] == "U"
+    assert df_1995["valor_saldo"][0] == Decimal("5555.50")
 
     (part_2025,) = list(
         (ds_cosif / "segmento=bancos" / "ano=2025" / "mes=01").glob("*.parquet")
     )
     df_2025 = pl.read_parquet(part_2025)
-    assert df_2025["plano"][0] == "cosif_2025"
-    assert df_2025["conta"][0] == "1000000009"
+    assert df_2025["plano_contas"][0] == "cosif_2025"
+    assert df_2025["codigo_conta"][0] == "1000000009"
 
 
 # --- Regressao A1: ZIP multi-membro, streaming e encoding estrito ---------------
@@ -339,9 +354,9 @@ def test_cosif_prudencial_cnpj_alfanumerico_apos_inferencia(tmp_path: Path) -> N
     assert res.converted == 1
     df = _rows(lake / "bcb-microdados" / "cosif" / "segmento=prudencial")
     assert df.height == 6001
-    assert df.schema["cnpj"] == pl.String
-    assert df.schema["cod_congl"] == pl.String
-    assert set(df["cnpj"].unique().to_list()) == {"00000000", "C0085111"}
+    assert df.schema["cnpj_basico"] == pl.String
+    assert df.schema["codigo_conglomerado"] == pl.String
+    assert set(df["cnpj_basico"].unique().to_list()) == {"00000000", "C0085111"}
 
 
 def test_cosif_conglomerados_largura_fixa(tmp_path: Path) -> None:
@@ -364,12 +379,15 @@ def test_cosif_conglomerados_largura_fixa(tmp_path: Path) -> None:
     res = converter.convert(tmp_path / "raw", lake)
     assert not res.errors
     df = _rows(lake / "bcb-microdados" / "cosif")
-    assert df.schema["cod_congl"] == pl.String
-    assert df.schema["saldo"] == pl.Float64
-    assert df["cod_congl"].to_list() == ["00010045", "00010045"]
-    assert df["nome_congl"][0] == "BRADESCO"
-    assert df["conta"].to_list() == ["10000007", "90900000"]
-    assert df["saldo"].to_list() == [363577595065.18, -5840912.56]
+    assert df.schema["codigo_conglomerado"] == pl.String
+    assert df.schema["valor_saldo"] == pl.Decimal(20, 2)
+    assert df["codigo_conglomerado"].to_list() == ["00010045", "00010045"]
+    assert df["nome_conglomerado"][0] == "BRADESCO"
+    assert df["codigo_conta"].to_list() == ["10000007", "90900000"]
+    assert df["valor_saldo"].to_list() == [
+        Decimal("363577595065.18"),
+        Decimal("-5840912.56"),
+    ]
 
 
 def test_cosif_marcador_sem_dados_nao_vira_linha(tmp_path: Path) -> None:
@@ -403,7 +421,9 @@ def test_scr_byte_invalido_vira_erro_e_nao_substitui(tmp_path: Path) -> None:
     res = converter.convert(tmp_path / "raw", lake)
     assert res.converted == 1
     assert len(res.errors) == 1 and "202402" in res.errors[0]
-    assert "�" not in "".join(_rows(lake / "bcb-microdados" / "scr")["uf"].to_list())
+    assert "�" not in "".join(
+        _rows(lake / "bcb-microdados" / "scr")["sigla_uf"].to_list()
+    )
 
 
 def test_leitura_nao_carrega_o_membro_inteiro(tmp_path: Path, monkeypatch) -> None:
@@ -448,14 +468,16 @@ def test_lake_do_pix(tmp_path: Path) -> None:
         dataset_dir / "ano=2025" / "mes=09"
     ).exists()
     df = pl.read_parquet(next(dataset_dir.rglob("*.parquet")))
-    assert df.schema["codigo_ibge"] == pl.String
-    assert df["codigo_ibge"][0] == "1200450"
-    assert all(len(v) == 7 for v in df["codigo_ibge"])
-    assert df.schema["uf_ibge"] == pl.String and df["uf_ibge"][0] == "12"
-    assert isinstance(df.schema["vl_pagador_pf"], pl.Decimal)
-    assert str(df["vl_pagador_pf"][0]) == "87211594.48"
-    assert df["qt_pagador_pf"][0] == 647985
-    assert "ano_mes" not in df.columns
+    assert df.schema["codigo_municipio_ibge"] == pl.String
+    assert df["codigo_municipio_ibge"][0] == "1200450"
+    assert all(len(v) == 7 for v in df["codigo_municipio_ibge"].drop_nulls())
+    assert df.schema["codigo_uf"] == pl.String and df["codigo_uf"][0] == "12"
+    assert df.schema["valor_pagador_pf"] == pl.Decimal(20, 2)
+    assert str(df["valor_pagador_pf"][0]) == "87211594.48"
+    assert df["quantidade_pagador_pf"][0] == 647985
+    assert df.schema["quantidade_pagador_pf"] == pl.Int64
+    assert df.schema["quantidade_pessoas_pagador_pf"] == pl.Int32
+    assert "ano_mes" not in df.columns and "AnoMes" not in df.columns
 
     again = converter.convert(raw, lake)
     assert (again.converted, again.skipped, again.errors) == (0, 1, [])
@@ -476,10 +498,10 @@ def test_sub_regiao_nao_cai_no_conversor_do_scr(tmp_path: Path) -> None:
     dataset_dir = lake / "bcb-microdados" / "scr-sub-regiao"
     assert check_dataset(dataset_dir) == []
     df = pl.read_parquet(next(dataset_dir.rglob("*.parquet")))
-    assert df.schema["sub_regiao"] == pl.String
+    assert df.schema["codigo_sub_regiao"] == pl.String
     assert set(df["risco"].to_list()) <= {"AA-C", "D-H"}
-    assert df.schema["operacoes"] == pl.Int64
-    assert isinstance(df.schema["carteira"], pl.Decimal)
+    assert df.schema["quantidade_operacoes"] == pl.Int32
+    assert df.schema["valor_carteira"] == pl.Decimal(20, 2)
 
 
 def test_sub_regiao_risco_descontinuado_fica_nulo_ou_nd(tmp_path: Path) -> None:

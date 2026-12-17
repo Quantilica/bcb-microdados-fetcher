@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import dataclasses
 import hashlib
 import io
 import json
@@ -436,7 +437,7 @@ def test_cosif_converter_version_nova_reconverte(
     raw, lake = tmp_path / "raw", tmp_path / "lake"
     build_raw(raw)
     converter.convert(raw, lake, datasets=["cosif"])
-    monkeypatch.setattr(lake_mod, "COSIF_CONVERTER_VERSION", "2")
+    monkeypatch.setattr(lake_mod, "COSIF_CONVERTER_VERSION", "3")
 
     r2 = converter.convert(raw, lake, datasets=["cosif"])
     assert (r2.converted, r2.errors) == (N_COSIF, [])
@@ -460,7 +461,7 @@ def _versao_de_contrato(lake: Path, dataset: str) -> set[str | None]:
         (_olinda_bruto, ["pix-municipio-transacoes"], 1),
     ],
 )
-def test_revisao_de_layout_nova_reconverte_uma_vez(
+def test_versao_nova_do_contrato_reconverte_uma_vez(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     leituras: list[str],
@@ -471,12 +472,17 @@ def test_revisao_de_layout_nova_reconverte_uma_vez(
     raw, lake = bruto(tmp_path), tmp_path / "lake"
     r1 = converter.convert(raw, lake, datasets=alvos)
     assert (r1.converted, r1.errors) == (esperado, [])
-    assert _versao_de_contrato(lake, alvos[0]) == {None}  # revisão 1: nada novo
+    assert _versao_de_contrato(lake, alvos[0]) == {"2"}
 
-    monkeypatch.setattr(lake_mod, "LAYOUT_REVISION", 2)
+    original = lake_mod.contrato
+    monkeypatch.setattr(
+        lake_mod,
+        "contrato",
+        lambda dataset_id: dataclasses.replace(original(dataset_id), version=3),
+    )
     r2 = converter.convert(raw, lake, datasets=alvos)
     assert (r2.converted, r2.errors) == (esperado, [])
-    assert _versao_de_contrato(lake, alvos[0]) == {"2"}
+    assert _versao_de_contrato(lake, alvos[0]) == {"3"}
 
     leituras.clear()
     r3 = converter.convert(raw, lake, datasets=alvos)

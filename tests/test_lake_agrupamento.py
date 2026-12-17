@@ -1,4 +1,7 @@
-"""Agrupamento do cosif: segunda execução, migração, auditoria e limpeza."""
+"""Agrupamento do cosif: segunda execução, migração, auditoria e limpeza.
+
+Cada segmento e mês é um Parquet só, tipado pelo contrato ``cosif``: os leiautes de
+cabeçalho da fonte (com e sem ``AGENCIA``, ``ATRIBUTO``...) cabem no mesmo grupo."""
 
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ from quantilica.core.lake import (  # noqa: E402
 )
 
 import bcb_microdados_fetcher.lake as lake_mod  # noqa: E402
-from bcb_microdados_fetcher.lake import SOURCE_ID, converter  # noqa: E402
+from bcb_microdados_fetcher.lake import SOURCE_ID, contrato, converter  # noqa: E402
 
 from .lake_fixtures import (  # noqa: E402
     GOLDEN,
@@ -108,18 +111,6 @@ def decodificacoes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return vistas
 
 
-def test_simulacao_do_conversor_antigo_bate_com_o_golden(
-    raw: Path, tmp_path: Path
-) -> None:
-    """O auxiliar que recria o layout antigo é fiel: reproduz o golden commitado."""
-    lake = tmp_path / "lake"
-    _legacy_convert(raw, lake)
-
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    assert len(_parquets(lake)) == sum(golden["contagem_de_arquivos"].values())
-    assert json.loads(json.dumps(snapshot(lake), ensure_ascii=False)) == golden["lake"]
-
-
 def test_membros_do_grupo_no_rodape_e_origem_nas_linhas(
     raw: Path, tmp_path: Path
 ) -> None:
@@ -138,8 +129,11 @@ def test_membros_do_grupo_no_rodape_e_origem_nas_linhas(
     assert sorted(m["rows"] for m in membros.values()) == [2, 3, 4]
     assert all(
         m["origin_sha256"]
-        and m["contract_version"] == 1
-        and m["converter_version"] == "1"
+        and m["contract_version"] == 2
+        and m["converter_version"] == "2"
+        and m["contract_id"] == "cosif"
+        and m["contract_sha256"] == contrato("cosif").sha256()
+        and m["schema_version"] == 2
         for m in membros.values()
     )
     df = scan_dataset(_dataset(lake) / "segmento=bancos").collect()
@@ -173,7 +167,7 @@ def test_zip_alterado_reescreve_so_o_mes_e_decodifica_so_o_membro(
     decodificacoes.clear()
     antes = _estado(lake)
 
-    # O membro B (esquema sem AGENCIA) de cooperativas de 2024-12 muda.
+    # O membro B (leiaute sem AGENCIA) de cooperativas de 2024-12 muda.
     zip_coop = raw / "cosif/cosif_cooperativas_2024-12@20261101.zip"
     with zipfile.ZipFile(zip_coop, "w") as zf:
         zf.writestr(
@@ -194,10 +188,7 @@ def test_zip_alterado_reescreve_so_o_mes_e_decodifica_so_o_membro(
     ]
     depois = _estado(lake)
     mudou = {p.name for p in depois if depois[p] != antes.get(p)}
-    assert mudou == {
-        "cosif_cooperativas_202412.parquet",
-        "cosif_cooperativas_202412-v2.parquet",
-    }
+    assert mudou == {"cosif_cooperativas_202412.parquet"}
     df = scan_dataset(_dataset(lake) / "segmento=cooperativas").collect()
     assert df.height == 5 + 4
 
@@ -219,15 +210,42 @@ def test_zip_que_sai_do_bruto_sai_do_arquivo_do_mes(raw: Path, tmp_path: Path) -
     assert pq.ParquetFile(arquivo).metadata.num_rows == 4
 
 
-def test_mudanca_de_esquema_nao_deixa_grupo_obsoleto(raw: Path, tmp_path: Path) -> None:
-    """Se os dois membros passam a ter o mesmo esquema, o ``-v2`` antigo sai."""
+def test_leiautes_diferentes_do_mes_ficam_no_mesmo_grupo(
+    raw: Path, tmp_path: Path
+) -> None:
+    """Com e sem ``AGENCIA`` no mesmo mês e segmento: um arquivo, coluna nula."""
     lake = tmp_path / "lake"
     converter.convert(raw, lake)
     mes = _dataset(lake) / "segmento=cooperativas/ano=2024/mes=12"
-    assert sorted(p.name for p in mes.glob("*.parquet")) == [
-        "cosif_cooperativas_202412-v2.parquet",
-        "cosif_cooperativas_202412.parquet",
+    assert [p.name for p in mes.glob("*.parquet")] == [
+        "cosif_cooperativas_202412.parquet"
     ]
+    df = scan_dataset(_dataset(lake) / "segmento=cooperativas").collect()
+    assert df.height == 5 + 3
+    com, sem = (
+        df.filter(df["codigo_agencia"].is_not_null()),
+        df.filter(df["codigo_agencia"].is_null()),
+    )
+    assert (com.height, sem.height) == (5, 3)
+
+
+def test_grupo_de_uma_execucao_anterior_com_outra_chave_sai(
+    raw: Path, tmp_path: Path
+) -> None:
+    """O ``-v2`` que o conversor sem contrato deixava para o 2º leiaute é limpo."""
+    lake = tmp_path / "lake"
+    converter.convert(raw, lake)
+    mes = _dataset(lake) / "segmento=cooperativas/ano=2024/mes=12"
+    grupo = mes / "cosif_cooperativas_202412.parquet"
+    obsoleto = mes / "cosif_cooperativas_202412-v2.parquet"
+    tabela = pq.read_table(grupo)
+    meta = {**(tabela.schema.metadata or {})}
+    meta[b"quantilica.file_key"] = b"cosif_cooperativas_202412-v2"
+    pq.write_table(tabela.replace_schema_metadata(meta), obsoleto)
+    # um grupo que o conversor atual também gera, em outro mês, nunca é tocado
+    outro = _dataset(lake) / "segmento=bancos/ano=2024/mes=12"
+
+    # força a passada completa: o mês com sha256 novo reescreve e limpa a pasta
     zip_coop = raw / "cosif/cosif_cooperativas_2024-12@20261101.zip"
     with zipfile.ZipFile(zip_coop, "w") as zf:
         zf.writestr(
@@ -240,10 +258,9 @@ def test_mudanca_de_esquema_nao_deixa_grupo_obsoleto(raw: Path, tmp_path: Path) 
     res = converter.convert(raw, lake)
 
     assert not res.errors
-    assert [p.name for p in mes.glob("*.parquet")] == [
-        "cosif_cooperativas_202412.parquet"
-    ]
+    assert [p.name for p in mes.glob("*.parquet")] == [grupo.name]
     assert scan_dataset(_dataset(lake) / "segmento=cooperativas").collect().height == 8
+    assert (outro / "cosif_bancos_202412.parquet").exists()
 
 
 def test_migracao_do_layout_antigo_sem_duplicar_linhas(
@@ -261,7 +278,7 @@ def test_migracao_do_layout_antigo_sem_duplicar_linhas(
     assert not res.errors
     assert (res.converted, res.skipped) == (N_MEMBROS, 0)
     novos = _parquets(lake)
-    assert len(novos) == 8
+    assert len(novos) == 7
     assert all("mes=" in str(p) for p in novos)  # nenhum Parquet antigo sobrou
     df = scan_dataset(_dataset(lake)).collect()
     assert df.height == linhas_antes  # nenhuma linha duplicada
@@ -270,7 +287,7 @@ def test_migracao_do_layout_antigo_sem_duplicar_linhas(
     antes = _estado(lake)
     assert converter.convert(raw, lake).skipped == N_MEMBROS
     assert _estado(lake) == antes
-    # E o conteúdo é o do golden (migrado == convertido do zero).
+    # E o conteúdo é o do retrato tipado (migrado == convertido do zero).
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert json.loads(json.dumps(snapshot(lake), ensure_ascii=False)) == golden["lake"]
 
@@ -370,7 +387,7 @@ def test_force_reescreve_tudo_sem_duplicar(raw: Path, tmp_path: Path) -> None:
     res = converter.convert(raw, lake, force=True)
 
     assert not res.errors and res.converted == N_MEMBROS and res.skipped == 0
-    assert len(_parquets(lake)) == 8
+    assert len(_parquets(lake)) == 7
     assert scan_dataset(_dataset(lake)).collect().height == linhas
 
 
@@ -394,7 +411,7 @@ def test_membro_com_mais_de_uma_data_base_e_erro_e_nao_grava_no_mes_da_primeira_
     assert "mais de uma data_base" in res.errors[0] and "202501" in res.errors[0]
     assert not list(_dataset(lake).glob("segmento=liquidacao/**/*.parquet"))
     # o resto converteu normalmente
-    assert len(_parquets(lake)) == 8
+    assert len(_parquets(lake)) == 7
 
 
 def test_zip_vazio_ou_html_e_erro_e_nao_e_ignorado(raw: Path, tmp_path: Path) -> None:
@@ -409,4 +426,4 @@ def test_zip_vazio_ou_html_e_erro_e_nao_e_ignorado(raw: Path, tmp_path: Path) ->
     assert len(res.errors) == 2
     assert any("2030-01" in e and "0 bytes" in e for e in res.errors)
     assert any("2030-02" in e and "PK" in e for e in res.errors)
-    assert len(_parquets(lake)) == 8  # os demais meses foram convertidos
+    assert len(_parquets(lake)) == 7  # os demais meses foram convertidos
