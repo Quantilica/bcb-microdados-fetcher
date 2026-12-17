@@ -1,0 +1,48 @@
+# Contrato de colunas do dataset bcb-microdados/juros-parametros-consulta.
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades ParametrosConsulta do serviço Olinda taxaJuros v2 e o
+# Parquet tipado que o conversor grava (uma tabela só, sem partição): os segmentos e as modalidades que a consulta aceita.
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "juros-parametros-consulta"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "codigo_segmento"
+nome_na_fonte = ["codigoSegmento"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do segmento de clientes (por exemplo 1 para pessoa física e 2 para pessoa jurídica), como a fonte publica."
+
+[[coluna]]
+nome = "nome_segmento"
+nome_na_fonte = ["Segmento", "segmento"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do segmento de clientes (Pessoa Física, Pessoa Jurídica)."
+
+[[coluna]]
+nome = "codigo_modalidade"
+nome_na_fonte = ["codigoModalidade"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da modalidade de crédito, como a fonte publica (texto numérico)."
+
+[[coluna]]
+nome = "nome_modalidade"
+nome_na_fonte = ["Modalidade", "modalidade"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome da modalidade de crédito, incluindo o indexador (por exemplo Financiamento imobiliário com taxas de mercado - Prefixado)."
+
+[[coluna]]
+nome = "tipo_modalidade"
+nome_na_fonte = ["tipoModalidade"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Periodicidade da modalidade na consulta: D (taxas diárias, por semana de coleta) ou M (taxas mensais), como a fonte publica."

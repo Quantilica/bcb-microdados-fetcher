@@ -1,0 +1,36 @@
+# Contrato de colunas do dataset bcb-microdados/juros-consulta-datas.
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades ConsultaDatas do serviço Olinda taxaJuros v2 e o
+# Parquet tipado que o conversor grava (uma tabela só, sem partição): os períodos de consulta disponíveis.
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "juros-consulta-datas"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "data_inicio_periodo"
+nome_na_fonte = ["InicioPeriodo", "inicioPeriodo"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Primeiro dia do período da consulta (a semana de coleta das taxas médias)."
+
+[[coluna]]
+nome = "data_fim_periodo"
+nome_na_fonte = ["FimPeriodo", "fimPeriodo"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Último dia do período da consulta."
+
+[[coluna]]
+nome = "tipo_modalidade"
+nome_na_fonte = ["tipoModalidade"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Periodicidade da modalidade na consulta: D (taxas diárias, por semana de coleta) ou M (taxas mensais), como a fonte publica."

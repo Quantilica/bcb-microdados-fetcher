@@ -1,0 +1,199 @@
+# Contrato de colunas do dataset bcb-microdados/scr (SCR.data, carteira de crédito agregada).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o CSV mensal do ZIP anual (UTF-8, ponto e vírgula,
+# aspas duplas, vírgula decimal) e o Parquet tipado que o conversor grava (um por mês, partições ano e mes).
+# O conversor lê tudo como texto e acrescenta uma coluna derivada, em_sigilo ("S" quando a fonte traz -1 em
+# numero_de_operacoes, "N" nas demais linhas); o resto vem deste contrato.
+# Sigilo estatístico: a fonte grava -1 no número de operações quando o recorte tem poucas operações. O -1 vira nulo
+# (não é uma contagem) e em_sigilo guarda a informação, como o conversor anterior fazia com a coluna sigilo.
+# Valores em reais com duas casas: decimal(18,2). Falha de cast derruba o mês (max_invalid_frac = 0).
+
+[dataset]
+id = "scr"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "data_base"
+nome_na_fonte = ["data_base"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Data-base da posição: o último dia do mês de referência (AAAA-MM-DD). Coincide com as partições ano e mes."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["uf"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Sigla da UF do CEP de residência do cliente (pessoa física) ou da sede (pessoa jurídica)."
+
+[[coluna]]
+nome = "segmento_instituicao"
+nome_na_fonte = ["segmento"]
+tipo = "string"
+descricao = "Segmento da instituição financeira que concedeu o crédito (Banco, Cooperativa, Financeira, Fintech, Desenvolvimento/Fomento, Instituição de pagamento, Arrendamento, Outros)."
+
+[[coluna]]
+nome = "tipo_cliente"
+nome_na_fonte = ["cliente"]
+tipo = "string"
+descricao = "Tipo de cliente: PF (pessoa física) ou PJ (pessoa jurídica)."
+
+[[coluna]]
+nome = "cnae_ocupacao"
+nome_na_fonte = ["cnae_ocupacao"]
+tipo = "string"
+descricao = "Para pessoa física, a natureza da ocupação; para pessoa jurídica, a seção (primeiro nível) da CNAE, por extenso. Mistura duas classificações: filtre tipo_cliente antes de agrupar."
+
+[[coluna]]
+nome = "porte"
+nome_na_fonte = ["porte"]
+tipo = "string"
+descricao = "Faixa de rendimento do cliente (pessoa física) ou porte da empresa (pessoa jurídica), por extenso; Indisponível quando a fonte não informa."
+
+[[coluna]]
+nome = "modalidade"
+nome_na_fonte = ["modalidade"]
+tipo = "string"
+descricao = "Modalidade da operação de crédito (anexo 3 do leiaute do documento 3040), por extenso."
+
+[[coluna]]
+nome = "submodalidade"
+nome_na_fonte = ["submodalidade"]
+tipo = "string"
+descricao = "Submodalidade da operação de crédito (anexo 3 do leiaute do documento 3040), por extenso."
+
+[[coluna]]
+nome = "origem_recursos"
+nome_na_fonte = ["origem"]
+tipo = "string"
+descricao = "Origem dos recursos da operação: com ou sem destinação específica."
+
+[[coluna]]
+nome = "indexador"
+nome_na_fonte = ["indexador"]
+tipo = "string"
+descricao = "Indexador da operação (Prefixado, Pós-fixado, Flutuantes, Índices de preços, TCR/TRFC, Outros indexadores)."
+
+[[coluna]]
+nome = "quantidade_operacoes"
+nome_na_fonte = ["numero_de_operacoes"]
+tipo = "int32"
+sentinelas = ["-1"]
+unidade = "operações"
+descricao = "Número de operações do recorte. Nulo quando a fonte traz -1 (sigilo estatístico); nesse caso em_sigilo é verdadeiro."
+
+[[coluna]]
+nome = "em_sigilo"
+nome_na_fonte = ["em_sigilo"]
+tipo = "bool"
+verdadeiro = ["S"]
+falso = ["N"]
+obrigatoria = true
+descricao = "Verdadeiro quando a fonte trouxe -1 no número de operações do recorte (sigilo estatístico). Coluna derivada pelo conversor: não existe no CSV."
+
+[[coluna]]
+nome = "valor_a_vencer_ate_90_dias"
+nome_na_fonte = ["a_vencer_ate_90_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos a vencer em até 90 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_91_ate_360_dias"
+nome_na_fonte = ["a_vencer_de_91_ate_360_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos a vencer de 91 a 360 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_361_ate_1080_dias"
+nome_na_fonte = ["a_vencer_de_361_ate_1080_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos a vencer de 361 a 1.080 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_1081_ate_1800_dias"
+nome_na_fonte = ["a_vencer_de_1081_ate_1800_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos a vencer de 1.081 a 1.800 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_1801_ate_5400_dias"
+nome_na_fonte = ["a_vencer_de_1801_ate_5400_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos a vencer de 1.801 a 5.400 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_acima_de_5400_dias"
+nome_na_fonte = ["a_vencer_acima_de_5400_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos a vencer acima de 5.400 dias."
+
+[[coluna]]
+nome = "valor_carteira_a_vencer"
+nome_na_fonte = ["carteira_a_vencer"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Soma das faixas a vencer."
+
+[[coluna]]
+nome = "valor_vencido_de_15_ate_90_dias"
+nome_na_fonte = ["vencido_de_15_ate_90_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos vencidos de 15 a 90 dias."
+
+[[coluna]]
+nome = "valor_vencido_acima_de_90_dias"
+nome_na_fonte = ["vencido_acima_de_90_dias"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Valor dos créditos vencidos há mais de 90 dias."
+
+[[coluna]]
+nome = "valor_carteira_vencida"
+nome_na_fonte = ["carteira_vencida"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Soma das faixas vencidas."
+
+[[coluna]]
+nome = "valor_carteira_ativa"
+nome_na_fonte = ["carteira_ativa"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Carteira a vencer mais carteira vencida."
+
+[[coluna]]
+nome = "valor_carteira_inadimplencia"
+nome_na_fonte = ["carteira_inadimplencia"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Saldo das operações com alguma parcela vencida há mais de 90 dias."
+
+[[coluna]]
+nome = "valor_ativo_problematico"
+nome_na_fonte = ["ativo_problematico"]
+tipo = "decimal(18,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Saldo das operações classificadas como ativo problemático (definição do BCB, que muda em 2025-01)."

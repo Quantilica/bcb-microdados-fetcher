@@ -1,0 +1,40 @@
+# Contrato de colunas do dataset bcb-microdados/expectativas-datas-referencia.
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades DatasReferencia do serviço Olinda
+# Expectativas v1 (uma tabela só, sem partição): para cada indicador e período de referência, as duas datas que a fonte associa a ele.
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "expectativas-datas-referencia"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "indicador"
+nome_na_fonte = ["Indicador"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Indicador macroeconômico pesquisado, como a fonte publica."
+
+[[coluna]]
+nome = "periodo"
+nome_na_fonte = ["periodo"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Período de referência no texto da fonte (por exemplo 11/2001, mês e ano)."
+
+[[coluna]]
+nome = "data_referencia_1"
+nome_na_fonte = ["DataReferencia1"]
+tipo = "date"
+formato = "ymd"
+descricao = "Primeira data de referência do período, como a fonte publica."
+
+[[coluna]]
+nome = "data_referencia_2"
+nome_na_fonte = ["DataReferencia2"]
+tipo = "date"
+formato = "ymd"
+descricao = "Segunda data de referência do período, como a fonte publica."

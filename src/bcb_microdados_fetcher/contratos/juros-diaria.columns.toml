@@ -1,0 +1,99 @@
+# Contrato de colunas do dataset bcb-microdados/juros-diaria.
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades ConsultaUnificada do serviço Olinda taxaJuros v2 e o
+# Parquet tipado que o conversor grava (um por ano de InicioPeriodo, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "juros-diaria"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "data_inicio_periodo"
+nome_na_fonte = ["InicioPeriodo", "inicioPeriodo"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Primeiro dia do período da consulta (a semana de coleta das taxas médias)."
+
+[[coluna]]
+nome = "data_fim_periodo"
+nome_na_fonte = ["FimPeriodo", "fimPeriodo"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Último dia do período da consulta."
+
+[[coluna]]
+nome = "codigo_segmento"
+nome_na_fonte = ["codigoSegmento"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do segmento de clientes (por exemplo 1 para pessoa física e 2 para pessoa jurídica), como a fonte publica."
+
+[[coluna]]
+nome = "nome_segmento"
+nome_na_fonte = ["Segmento", "segmento"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do segmento de clientes (Pessoa Física, Pessoa Jurídica)."
+
+[[coluna]]
+nome = "codigo_modalidade"
+nome_na_fonte = ["codigoModalidade"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da modalidade de crédito, como a fonte publica (texto numérico)."
+
+[[coluna]]
+nome = "nome_modalidade"
+nome_na_fonte = ["Modalidade", "modalidade"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome da modalidade de crédito, incluindo o indexador (por exemplo Financiamento imobiliário com taxas de mercado - Prefixado)."
+
+[[coluna]]
+nome = "posicao"
+nome_na_fonte = ["Posicao"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Posição da instituição no ranking de taxas da modalidade (1 é a menor taxa)."
+
+[[coluna]]
+nome = "nome_instituicao_financeira"
+nome_na_fonte = ["InstituicaoFinanceira"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome da instituição financeira, como a fonte publica."
+
+[[coluna]]
+nome = "percentual_juros_ao_mes"
+nome_na_fonte = ["TaxaJurosAoMes"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "% ao mês"
+obrigatoria = true
+descricao = "Taxa média de juros ao mês da instituição na modalidade e no período."
+
+[[coluna]]
+nome = "percentual_juros_ao_ano"
+nome_na_fonte = ["TaxaJurosAoAno"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "% ao ano"
+obrigatoria = true
+descricao = "Taxa média de juros ao ano da instituição na modalidade e no período."
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj8"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "CNPJ básico (8 primeiros dígitos) da instituição financeira, com zeros à esquerda."

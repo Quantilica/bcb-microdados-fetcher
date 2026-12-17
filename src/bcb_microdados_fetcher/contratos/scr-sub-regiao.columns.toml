@@ -1,0 +1,115 @@
+# Contrato de colunas do dataset bcb-microdados/scr-sub-regiao (carteira de crédito do SCR por sub-região).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON mensal do serviço Olinda do SCR por sub-região e
+# o Parquet tipado que o conversor grava (um por mês, partições ano e mes).
+# O JSON traz números: valores em milhares de reais com duas casas (ponto flutuante no JSON) vão para decimal(20,2) e o número de
+# operações, para inteiro. A coluna DATA_BASE (AAAAMM, inteiro) não é gravada: ela vive nas partições ano e mes.
+# Falha de cast derruba o mês (max_invalid_frac = 0).
+
+[dataset]
+id = "scr-sub-regiao"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "tipo_cliente"
+nome_na_fonte = ["CLIENTE"]
+tipo = "string"
+descricao = "Tipo de cliente: PF (pessoa física) ou PJ (pessoa jurídica)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["ESTADO"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Sigla da UF da sub-região."
+
+[[coluna]]
+nome = "codigo_sub_regiao"
+nome_na_fonte = ["SUB_REGIAO"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Sub-região: os dois primeiros dígitos do CEP de residência do cliente (00 a 99), como texto com zero à esquerda."
+
+[[coluna]]
+nome = "modalidade"
+nome_na_fonte = ["MODALIDADE"]
+tipo = "string"
+descricao = "Modalidade da operação de crédito, por extenso."
+
+[[coluna]]
+nome = "risco"
+nome_na_fonte = ["RISCO"]
+tipo = "string"
+descricao = "Classificação de risco da operação (Resolução nº 2.682/1999): AA-C ou D-H até 2024-12; nula nos meses de 2025, em que a fonte não a traz; N/D desde 2026-01. O N/D é o texto da fonte e se mantém."
+
+[[coluna]]
+nome = "quantidade_operacoes"
+nome_na_fonte = ["OPERACOES"]
+tipo = "int32"
+unidade = "operações"
+descricao = "Número de operações do recorte."
+
+[[coluna]]
+nome = "valor_carteira"
+nome_na_fonte = ["CARTEIRA"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor da carteira ativa do recorte."
+
+[[coluna]]
+nome = "valor_a_vencer_ate_90_dias"
+nome_na_fonte = ["A_VENCER_ATE_90_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos a vencer em até 90 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_91_a_360_dias"
+nome_na_fonte = ["A_VENCER_DE_91_A_360_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos a vencer de 91 a 360 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_361_a_1080_dias"
+nome_na_fonte = ["A_VENCER_DE_361_A_1080_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos a vencer de 361 a 1.080 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_1081_a_1800_dias"
+nome_na_fonte = ["A_VENCER_DE_1081_A_1800_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos a vencer de 1.081 a 1.800 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_de_1801_a_5400_dias"
+nome_na_fonte = ["A_VENCER_DE_1801_A_5400_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos a vencer de 1.801 a 5.400 dias."
+
+[[coluna]]
+nome = "valor_a_vencer_acima_de_5400_dias"
+nome_na_fonte = ["A_VENCER_ACIMA_DE_5400_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos a vencer acima de 5.400 dias."
+
+[[coluna]]
+nome = "valor_vencido_acima_de_15_dias"
+nome_na_fonte = ["VENCIDO_ACIMA_DE_15_DIAS"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ mil"
+descricao = "Valor dos créditos vencidos há mais de 15 dias (não é a medida de inadimplência do scr, que usa 90 dias)."

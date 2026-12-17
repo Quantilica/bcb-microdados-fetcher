@@ -1,0 +1,139 @@
+# Contrato de colunas do dataset bcb-microdados/pix-municipio-transacoes (estatísticas do Pix por município).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON mensal da função PixMunicipio do Olinda e o
+# Parquet tipado que o conversor grava (um por mês, partições ano e mes).
+# O JSON traz números: os valores em reais chegam como ponto flutuante com duas casas e vão para decimal(20,2); as
+# contagens, inteiros; os códigos IBGE (número no JSON) vão para texto com zeros à esquerda antes do contrato
+# (7 dígitos do município, 2 da UF). A coluna AnoMes não é gravada: ela vive nas partições ano e mes.
+# Falha de cast derruba o mês (max_invalid_frac = 0).
+
+[dataset]
+id = "pix-municipio-transacoes"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "codigo_municipio_ibge"
+nome_na_fonte = ["Municipio_Ibge"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do município no IBGE (7 dígitos). Nulo nas linhas que a fonte não atribui a um município."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["Municipio"]
+tipo = "string"
+descricao = "Nome do município, como a fonte publica (maiúsculas)."
+
+[[coluna]]
+nome = "codigo_uf"
+nome_na_fonte = ["Estado_Ibge"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da UF no IBGE (2 dígitos). Nulo nas linhas que a fonte não atribui a um município."
+
+[[coluna]]
+nome = "nome_uf"
+nome_na_fonte = ["Estado"]
+tipo = "string"
+descricao = "Nome da UF, como a fonte publica (maiúsculas)."
+
+[[coluna]]
+nome = "sigla_regiao"
+nome_na_fonte = ["Sigla_Regiao"]
+tipo = "string"
+descricao = "Sigla da região do país: NO, NE, SE, SU ou CO, como a fonte publica (a Norte é NO, a Sul é SU). Nula na linha sem município."
+
+[[coluna]]
+nome = "nome_regiao"
+nome_na_fonte = ["Regiao"]
+tipo = "string"
+descricao = "Nome da região do país, como a fonte publica (maiúsculas)."
+
+[[coluna]]
+nome = "valor_pagador_pf"
+nome_na_fonte = ["VL_PagadorPF"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Volume financeiro das transações do mês cujo pagador é pessoa física."
+
+[[coluna]]
+nome = "quantidade_pagador_pf"
+nome_na_fonte = ["QT_PagadorPF"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de transações do mês em que o pagador é pessoa física."
+
+[[coluna]]
+nome = "valor_pagador_pj"
+nome_na_fonte = ["VL_PagadorPJ"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor das transações do mês em que o pagador é pessoa jurídica."
+
+[[coluna]]
+nome = "quantidade_pagador_pj"
+nome_na_fonte = ["QT_PagadorPJ"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de transações do mês em que o pagador é pessoa jurídica."
+
+[[coluna]]
+nome = "valor_recebedor_pf"
+nome_na_fonte = ["VL_RecebedorPF"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor das transações do mês em que o recebedor é pessoa física."
+
+[[coluna]]
+nome = "quantidade_recebedor_pf"
+nome_na_fonte = ["QT_RecebedorPF"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de transações do mês em que o recebedor é pessoa física."
+
+[[coluna]]
+nome = "valor_recebedor_pj"
+nome_na_fonte = ["VL_RecebedorPJ"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor das transações do mês em que o recebedor é pessoa jurídica."
+
+[[coluna]]
+nome = "quantidade_recebedor_pj"
+nome_na_fonte = ["QT_RecebedorPJ"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de transações do mês em que o recebedor é pessoa jurídica."
+
+[[coluna]]
+nome = "quantidade_pessoas_pagador_pf"
+nome_na_fonte = ["QT_PES_PagadorPF"]
+tipo = "int32"
+unidade = "pessoas"
+descricao = "Quantidade de pagadores pessoas físicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas."
+
+[[coluna]]
+nome = "quantidade_pessoas_pagador_pj"
+nome_na_fonte = ["QT_PES_PagadorPJ"]
+tipo = "int32"
+unidade = "pessoas"
+descricao = "Quantidade de pagadores pessoas jurídicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas."
+
+[[coluna]]
+nome = "quantidade_pessoas_recebedor_pf"
+nome_na_fonte = ["QT_PES_RecebedorPF"]
+tipo = "int32"
+unidade = "pessoas"
+descricao = "Quantidade de recebedores pessoas físicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas."
+
+[[coluna]]
+nome = "quantidade_pessoas_recebedor_pj"
+nome_na_fonte = ["QT_PES_RecebedorPJ"]
+tipo = "int32"
+unidade = "pessoas"
+descricao = "Quantidade de recebedores pessoas jurídicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas."

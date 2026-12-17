@@ -1,0 +1,90 @@
+# Contrato de colunas do dataset bcb-microdados/expectativas-selic.
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual do conjunto de entidades ExpectativasMercadoSelic do serviço Olinda
+# Expectativas v1 (Focus) e o Parquet tipado que o conversor grava (um por ano da Data, partição ano). A fonte escreve os nomes
+# ora com maiúscula inicial, ora em minúsculas conforme o ano; o casamento ignora a caixa.
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "expectativas-selic"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "indicador"
+nome_na_fonte = ["Indicador"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Indicador macroeconômico pesquisado (IPCA, PIB Total, Câmbio, Selic e outros), como a fonte publica."
+
+[[coluna]]
+nome = "data_expectativa"
+nome_na_fonte = ["Data"]
+tipo = "date"
+formato = "ymd"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Dia em que a estatística das expectativas foi calculada (dia útil). Coincide com a partição ano."
+
+[[coluna]]
+nome = "reuniao"
+nome_na_fonte = ["Reuniao"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Reunião do Copom para a qual a estatística é esperada, no texto da fonte R<número>/<ano> (por exemplo R1/2026)."
+
+[[coluna]]
+nome = "media"
+nome_na_fonte = ["Media"]
+tipo = "float64"
+separador_decimal = "."
+obrigatoria = true
+descricao = "Média das expectativas das instituições credenciadas. A unidade depende do indicador."
+
+[[coluna]]
+nome = "mediana"
+nome_na_fonte = ["Mediana"]
+tipo = "float64"
+separador_decimal = "."
+obrigatoria = true
+descricao = "Mediana das expectativas. A unidade depende do indicador."
+
+[[coluna]]
+nome = "desvio_padrao"
+nome_na_fonte = ["DesvioPadrao"]
+tipo = "float64"
+separador_decimal = "."
+obrigatoria = true
+descricao = "Desvio padrão das expectativas. A unidade depende do indicador."
+
+[[coluna]]
+nome = "minimo"
+nome_na_fonte = ["Minimo"]
+tipo = "float64"
+separador_decimal = "."
+obrigatoria = true
+descricao = "Menor expectativa informada. A unidade depende do indicador."
+
+[[coluna]]
+nome = "maximo"
+nome_na_fonte = ["Maximo"]
+tipo = "float64"
+separador_decimal = "."
+obrigatoria = true
+descricao = "Maior expectativa informada. A unidade depende do indicador."
+
+[[coluna]]
+nome = "quantidade_respondentes"
+nome_na_fonte = ["numeroRespondentes"]
+tipo = "int32"
+unidade = "instituições"
+descricao = "Número de instituições credenciadas que informaram expectativa. Nulo antes de 2014-01-02, quando a fonte passou a informá-lo."
+
+[[coluna]]
+nome = "codigo_base_calculo"
+nome_na_fonte = ["baseCalculo"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Prazo de validade das expectativas usadas no cálculo, como código: 0 são as expectativas dos últimos 30 dias e 1, as dos últimos 4 dias úteis (o valor 1 só existe desde 2014-01-02). Faz parte da chave: sem escolher a base, as linhas contam em dobro."

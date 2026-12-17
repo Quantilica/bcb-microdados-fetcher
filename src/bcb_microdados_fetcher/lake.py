@@ -1,4 +1,15 @@
-"""Universal Hive Parquet Lake converter for bcb-microdados-fetcher."""
+"""Conversor do bruto do BCB para o lake Hive em Parquet tipado.
+
+O Parquet é tipado (``quantilica.schema_version`` 2). Cada dataset tem um contrato de
+colunas, empacotado em ``contratos/<dataset_id>.columns.toml`` e lido por
+:func:`contrato`: ele dá o nome de cada coluna do lake, casa-o com o cabeçalho da fonte
+(``nome_na_fonte``) e diz como cada valor é lido (datas ``AAAA-MM-DD`` ou ``AAAAMM``,
+vírgula decimal, sentinelas, flags ``S``/``N``). O conversor lê o bruto como texto,
+faz só o que não cabe num contrato (desdobrar o ESTBAN em formato longo, derivar
+``em_sigilo``, ``simbolo_moeda`` e ``plano_contas``, juntar membros do COSIF) e o motor
+tipa. Coluna que o contrato não declara é erro; valor que não converte, também, acima
+da tolerância do contrato.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +26,8 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
+from functools import cache
+from importlib import resources
 from pathlib import Path
 from typing import Any, cast
 
@@ -30,9 +43,12 @@ try:
         origin_matches,
         sha256_file,
     )
+    from quantilica.analytics.lake_nomes import chave_de_casamento
+    from quantilica.analytics.lake_tipos import TiposError, conform_polars
     from quantilica.analytics.schema import DataContract
     from quantilica.core.lake import (
         LAYOUT_VERSION,
+        SCHEMA_VERSION,
         DatasetDescriptor,
         Planned,
         composite_file_key,
@@ -48,6 +64,7 @@ except ImportError as exc:
         "--index https://index.quantilica.com/simple/"
     ) from exc
 
+from . import __version__
 from .constants import (
     COSIF_SEGMENTOS,
     ESTBAN_DATASETS,
@@ -115,37 +132,64 @@ ENCODINGS = {
 }
 #: Particao do cosif: um Parquet por segmento e mes (``write_group``).
 COSIF_PARTITION_KEYS = ["segmento", "ano", "mes"]
-#: Versoes gravadas em cada membro do grupo; subir uma reconverte o cosif.
-#: Suba ``COSIF_CONVERTER_VERSION`` quando mudar o que decide o grupo de um membro
-#: (segmento, mês, esquema de colunas, nome do grupo) ou o filtro de membros: o
-#: build sem mudança só confere sha256 e versões, nunca recalcula o destino.
-COSIF_CONTRACT_VERSION = 1
-COSIF_CONVERTER_VERSION = "1"
-#: Revisão do layout de ``scr``, ``estban-*`` e dos datasets do Olinda (um Parquet
-#: por membro ou arquivo). O rodapé desses Parquets só guarda o sha256 do bruto,
-#: então a regra que deriva a partição (``ano``/``mes``) dos dados, do nome ou de
-#: ``data_base`` não é conferida pelo build sem mudança. Suba esta constante
-#: quando essa regra, o nome da chave do arquivo ou as colunas gravadas mudarem:
-#: da revisão 2 em diante a versão vai no rodapé como versão de contrato e o que
-#: foi gravado com outra revisão é reconvertido uma vez. A 1 é o layout de sempre
-#: (nenhum contrato no rodapé), por isso nada do lake atual muda.
-LAYOUT_REVISION = 1
-# Identificadores sempre como texto: zeros a esquerda importam (BB = 00000000) e
-# o CNPJ dos prudenciais traz codigo de conglomerado (C0085111) apos milhares de
-# linhas numericas, alem da janela de inferencia.
-_COSIF_TEXTO = {
-    c: pl.Utf8
-    for c in (
-        "CNPJ",
-        "AGENCIA",
-        "COD_CONGL",
-        "COD.CONGLOMERADO",
-        "TAXONOMIA",
-        "CONTA",
-    )
-}
-_ESTBAN_TEXTO = {c: pl.Utf8 for c in ("CNPJ", "AGENCIA")}
+#: Versao gravada em cada membro do grupo do cosif; suba-a quando mudar o que decide o
+#: grupo de um membro (segmento, mes, nome do grupo) ou o filtro de membros: o build
+#: sem mudanca so confere sha256 e versoes, nunca recalcula o destino. A versao do
+#: esquema de colunas e a do contrato (``contrato("cosif").version``).
+COSIF_CONVERTER_VERSION = "2"
+CONTRACTS_PACKAGE = "bcb_microdados_fetcher"
+CONTRACTS_DIR = "contratos"
+CONTRACT_SUFFIX = ".columns.toml"
 _CHUNK = 1 << 20
+_CONVERTER = f"bcb-microdados-fetcher {__version__}"
+
+
+@cache
+def contrato(dataset_id: str) -> DataContract:
+    """Contrato de colunas empacotado de ``dataset_id`` (em cache).
+
+    O contrato é ``contratos/<dataset_id>.columns.toml`` dentro do pacote, lido por
+    :mod:`importlib.resources` para valer também a partir de uma wheel.
+
+    Raises:
+        FileNotFoundError: O dataset não tem contrato empacotado.
+        ContratoInvalido: O contrato quebra as regras de um contrato tipado.
+    """
+    resource = (
+        resources.files(CONTRACTS_PACKAGE)
+        / CONTRACTS_DIR
+        / f"{dataset_id}{CONTRACT_SUFFIX}"
+    )
+    if not resource.is_file():
+        raise FileNotFoundError(
+            f"sem contrato de colunas empacotado para {dataset_id!r}"
+        )
+    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
+
+
+def _uma_linha(exc: BaseException, limite: int = 900) -> str:
+    """A mensagem de erro em uma linha, sem perder a coluna e os exemplos do motor.
+
+    O motor lista a coluna, a contagem e os exemplos nas linhas depois da primeira;
+    ficar só com a primeira esconderia qual coluna quebrou.
+    """
+    partes = [linha.strip() for linha in str(exc).splitlines() if linha.strip()]
+    texto = " ".join(partes) if partes else repr(exc)
+    return texto if len(texto) <= limite else texto[: limite - 1] + "…"
+
+
+def _aviso(arquivo: str, falhas: dict[str, int]) -> str:
+    """Aviso de valores que não casaram com o tipo e viraram nulo (dentro do limite)."""
+    colunas = ", ".join(f"{c}: {n}" for c, n in sorted(falhas.items()))
+    return f"{arquivo}: valores fora do tipo do contrato viraram nulo ({colunas})"
+
+
+def _avisar(res: ConvertResult, arquivo: str, falhas: dict[str, int]) -> None:
+    """Registra em ``res.warnings`` as falhas de cast que o contrato tolerou."""
+    if falhas := {c: n for c, n in falhas.items() if n}:
+        aviso = _aviso(arquivo, falhas)
+        logger.warning(aviso)
+        res.warnings.append(aviso)
 
 
 def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
@@ -292,20 +336,13 @@ def _cosif_is_header_only(raw_file: Path) -> bool:
     )
 
 
-def _scan(
-    csv_path: Path,
-    *,
-    skip_rows: int = 0,
-    decimal_comma: bool = False,
-    schema_overrides: dict[str, Any] | None = None,
-) -> pl.LazyFrame:
+def _scan(csv_path: Path, *, skip_rows: int = 0) -> pl.LazyFrame:
+    """CSV do bruto (UTF-8, ponto e vírgula) inteiro como texto: o contrato tipa."""
     return pl.scan_csv(
         csv_path,
         separator=";",
         skip_rows=skip_rows,
-        decimal_comma=decimal_comma,
-        schema_overrides=schema_overrides,
-        infer_schema_length=5000,
+        infer_schema=False,
         encoding="utf8",
     )
 
@@ -314,26 +351,42 @@ def _first_value(lf: pl.LazyFrame, col: str) -> Any:
     return lf.select(pl.col(col).first()).collect().item()
 
 
-def _contract_version() -> int | None:
-    """Versão de contrato que carrega a revisão de layout (``None`` na revisão 1)."""
-    return None if LAYOUT_REVISION <= 1 else LAYOUT_REVISION
+def _achar(colunas: Sequence[str], nome: str) -> str | None:
+    """A coluna do cabeçalho que casa com ``nome`` (sem caixa, acento nem pontuação)."""
+    chave = chave_de_casamento(nome)
+    return next((c for c in colunas if chave_de_casamento(c) == chave), None)
 
 
-def _contrato(dataset_id: str) -> DataContract | None:
-    """Contrato sem colunas, só para gravar a revisão de layout no rodapé."""
-    if LAYOUT_REVISION <= 1:
-        return None
-    return DataContract(dataset_id, [], version=LAYOUT_REVISION)
+def _em_sigilo(coluna: str | None) -> pl.Expr:
+    """``em_sigilo`` do SCR: ``"S"`` quando o número de operações é ``-1``.
+
+    A fonte grava ``-1`` em ``numero_de_operacoes`` quando o recorte tem poucas
+    operações (sigilo estatístico). O contrato transforma o ``-1`` em nulo; esta coluna
+    guarda a informação de que o nulo é sigilo.
+    """
+    if coluna is None:
+        return pl.lit("N").alias("em_sigilo")
+    return (
+        pl.when(pl.col(coluna).str.strip_chars() == "-1")
+        .then(pl.lit("S"))
+        .otherwise(pl.lit("N"))
+        .alias("em_sigilo")
+    )
 
 
 def _registrada(
-    dataset_dir: Path, key: str, digest: str, layout_version: int = LAYOUT_VERSION
+    dataset_dir: Path,
+    key: str,
+    digest: str,
+    tipado: DataContract,
+    layout_version: int = LAYOUT_VERSION,
 ) -> bool:
     """Se ``key`` já está no lake com este sha256, em qualquer partição ``ano=/mes=``.
 
     O mesmo teste de ``LakeWriter.is_current`` (``origin_matches``), sem precisar da
     partição, que só se conhece lendo os dados: lista as pastas que têm um Parquet
-    dessa chave e confere o rodapé de cada uma. Só diretório e rodapé do lake.
+    dessa chave e confere o rodapé de cada uma (sha256, layout e o contrato tipado:
+    versão e sha256 do TOML). Só diretório e rodapé do lake.
     """
     pattern = f"ano=*/mes=*/{glob.escape(key)}*.parquet"
     pastas = sorted({p.parent for p in dataset_dir.glob(pattern)})
@@ -343,7 +396,8 @@ def _registrada(
             key,
             digest,
             layout_version=layout_version,
-            contract_version=_contract_version(),
+            contract_version=tipado.version,
+            contract=tipado,
         )
         for d in pastas
     )
@@ -357,6 +411,7 @@ def _em_dia(writer: LakeWriter, key: str, raw_file: Path) -> bool:
         writer.dataset_dir,
         key,
         sha256_file(raw_file),
+        contrato(writer.descriptor.dataset_id),
         writer.descriptor.layout_version,
     )
 
@@ -441,12 +496,12 @@ def _convert_members(
                 if built is None:
                     continue
                 lf, partitions = built
-                contrato = _contrato(writer.descriptor.dataset_id)
+                tipado = contrato(writer.descriptor.dataset_id)
                 if writer.is_current(
                     raw_file,
                     partitions=partitions,
                     file_key_name=key,
-                    contract=contrato,
+                    contract=tipado,
                 ):
                     res.skipped += 1
                     continue
@@ -455,15 +510,18 @@ def _convert_members(
                     src=raw_file,
                     partitions=partitions,
                     file_key_name=key,
-                    contract=contrato,
+                    contract=tipado,
+                    converter=_CONVERTER,
                 )
             if written.status == "skipped":
                 res.skipped += 1
             else:
                 res.converted += 1
+                _avisar(res, shown, written.cast_nulls)
         except Exception as exc:
             res.errors.append(
-                f"Erro ao converter {label} {shown} em {raw_file.name}: {exc}"
+                f"Erro ao converter {label} {shown} em {raw_file.name}: "
+                f"{_uma_linha(exc)}"
             )
 
 
@@ -508,9 +566,6 @@ def _identify_cosif_segmento(filename: str) -> str:
     return "bancos"
 
 
-_MONEY = pl.Decimal(precision=20, scale=2)
-
-
 def _olinda_vazio(path: Path) -> bool:
     """True se o JSON é ``{"value": []}``: o BCB ainda não publicou o mês."""
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -518,11 +573,13 @@ def _olinda_vazio(path: Path) -> bool:
 
 
 def _read_olinda(path: Path, dataset: str) -> tuple[pl.DataFrame, dict[str, int]]:
-    """Lê o JSON ``{"value": [...]}`` de uma função OData e tipa as colunas.
+    """Lê o JSON ``{"value": [...]}`` de uma função OData do Olinda.
 
-    Códigos de município/UF e de sub-região são texto; valores monetários são
-    decimais (2 casas); contagens, inteiros. A partição ``ano``/``mes`` vem do
-    próprio dado (``AnoMes``/``DATA_BASE``) e precisa ser única no arquivo.
+    Os valores entram com o tipo do JSON (número, texto); o contrato do dataset dá o
+    nome e o tipo final. Os códigos IBGE do Pix, que a fonte publica como número, vão
+    para texto com os zeros à esquerda (7 dígitos do município, 2 da UF). A partição
+    ``ano``/``mes`` vem do próprio dado (``AnoMes``/``DATA_BASE``), precisa ser única
+    no arquivo e sai das colunas: ela vive na pasta.
 
     Raises:
         ValueError: JSON sem ``value``, vazio, ou com mais de um mês.
@@ -537,62 +594,14 @@ def _read_olinda(path: Path, dataset: str) -> tuple[pl.DataFrame, dict[str, int]
         df = df.with_columns(
             pl.col("Municipio_Ibge").cast(pl.String).str.zfill(7),
             pl.col("Estado_Ibge").cast(pl.String).str.zfill(2),
-            *[pl.col(c).cast(_MONEY) for c in df.columns if c.startswith("VL_")],
-            *[pl.col(c).cast(pl.Int64) for c in df.columns if c.startswith("QT_")],
         )
-        renames = {c: re.sub(r"(PF|PJ)$", r"_\1", c) for c in df.columns}
-        renames.update({"Municipio_Ibge": "codigo_ibge", "Estado_Ibge": "uf_ibge"})
-        df = df.rename(renames)
     else:
         period_col = "DATA_BASE"
-        df = df.with_columns(
-            pl.col("SUB_REGIAO").cast(pl.String),
-            pl.col("OPERACOES").cast(pl.Int64),
-            *[
-                pl.col(c).cast(_MONEY)
-                for c in df.columns
-                if c
-                not in {
-                    "DATA_BASE",
-                    "CLIENTE",
-                    "ESTADO",
-                    "SUB_REGIAO",
-                    "MODALIDADE",
-                    "RISCO",
-                    "OPERACOES",
-                }
-            ],
-        )
     periods = df[period_col].unique().to_list()
     if len(periods) != 1:
         raise ValueError(f"arquivo com {len(periods)} períodos em {period_col}")
     ano, mes = _extract_year_month(periods[0])
-    df = df.rename({c: _norm_col(c) for c in df.columns if c != _norm_col(c)})
-    df = df.drop(_norm_col(period_col))
-    return df, {"ano": ano, "mes": mes}
-
-
-_ODATA_DATAS = frozenset(
-    {"data", "inicio_periodo", "fim_periodo", "data_referencia1", "data_referencia2"}
-)
-_ODATA_DECIMAIS = frozenset(
-    {
-        "media",
-        "mediana",
-        "desvio_padrao",
-        "minimo",
-        "maximo",
-        "coeficiente_variacao",
-        "taxa_juros_ao_mes",
-        "taxa_juros_ao_ano",
-    }
-)
-_ODATA_INTEIROS = frozenset({"numero_respondentes", "base_calculo", "posicao"})
-
-
-def _snake(nome: str) -> str:
-    """``baseCalculo`` vira ``base_calculo`` (e ``anoMes``, ``ano_mes``)."""
-    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", nome).lower()
+    return df.drop(period_col), {"ano": ano, "mes": mes}
 
 
 def _alias(dataset_id: str) -> str:
@@ -625,13 +634,12 @@ def _ano_da_chave(valor: Any) -> int:
 def _read_odata(
     path: Path, spec: OlindaDataset, ano: int | None
 ) -> tuple[pl.DataFrame, dict[str, int]]:
-    """Lê o JSON de um conjunto OData e tipa as colunas, sem tirar nenhuma.
+    """Lê o JSON de um conjunto OData, sem tirar nem alterar nenhuma coluna.
 
-    Os nomes viram ``snake_case`` (``baseCalculo`` em ``base_calculo``); datas
-    ``AAAA-MM-DD`` viram ``Date``; estatísticas e taxas, ``Float64``; contagens e
-    posições, ``Int64``; o resto (inclusive ``data_referencia`` e ``cnpj8``) fica
-    texto. A partição ``ano`` vem do nome do arquivo e precisa ser a de todas as
-    linhas.
+    Os valores entram com o tipo do JSON; o contrato do dataset dá o nome (a fonte
+    escreve ``baseCalculo`` e ``basecalculo`` conforme o ano; o casamento ignora a
+    caixa) e o tipo final. A partição ``ano`` vem do nome do arquivo e precisa ser a
+    de todas as linhas.
 
     Raises:
         ValueError: sem linhas, ou com linha fora do ano do arquivo.
@@ -640,25 +648,20 @@ def _read_odata(
     if not rows:
         raise ValueError("JSON do Olinda sem linhas em 'value'")
     df = pl.DataFrame(rows, infer_schema_length=None)
-    df = df.rename({c: _snake(c) for c in df.columns})
-    exprs = []
-    for c in df.columns:
-        if c in _ODATA_DATAS:
-            exprs.append(pl.col(c).cast(pl.String).str.to_date("%Y-%m-%d").alias(c))
-        elif c in _ODATA_DECIMAIS:
-            exprs.append(pl.col(c).cast(pl.Float64))
-        elif c in _ODATA_INTEIROS:
-            exprs.append(pl.col(c).cast(pl.Int64))
-        else:
-            exprs.append(pl.col(c).cast(pl.String))
-    df = df.with_columns(exprs)
     if ano is None:
         return df, {}
     assert spec.key is not None
-    chave = _snake(spec.key)
-    anos = (
-        df[chave].dt.year() if df[chave].dtype == pl.Date else df[chave].str.slice(0, 4)
-    ).unique()
+    chave = next(
+        (
+            c
+            for c in df.columns
+            if chave_de_casamento(c) == chave_de_casamento(spec.key)
+        ),
+        None,
+    )
+    if chave is None:
+        raise ValueError(f"{path.name}: sem a coluna de data {spec.key!r}")
+    anos = df[chave].cast(pl.String).str.slice(0, 4).unique()
     if anos.len() != 1 or int(anos[0]) != ano:
         raise ValueError(
             f"{path.name}: linhas de {sorted(anos.cast(pl.String).to_list())} "
@@ -700,6 +703,118 @@ def _dataset_do_bruto(raw_file: Path) -> str | None:
     return None
 
 
+def _scr_build(csv_path: Path, name: str) -> tuple[pl.LazyFrame, dict[str, int]] | None:
+    """CSV mensal do SCR.data como texto, com ``em_sigilo``, e a particao.
+
+    ``None`` para arquivo sem linhas. A particao vem da primeira ``data_base`` (na falta
+    da coluna, do nome do membro).
+    """
+    lf = _scan(csv_path)
+    if lf.head(1).collect().height == 0:
+        return None
+    cols = lf.collect_schema().names()
+    data_base = _achar(cols, "data_base")
+    if data_base is not None:
+        ano, mes = _extract_year_month(_first_value(lf, data_base))
+    else:
+        ano, mes = _extract_year_month(name)
+    lf = lf.with_columns(_em_sigilo(_achar(cols, "numero_de_operacoes")))
+    return lf, {"ano": ano, "mes": mes}
+
+
+def _estban_build(
+    csv_path: Path, shown: str, raw_name: str
+) -> tuple[pl.LazyFrame, dict[str, int]]:
+    """CSV do ESTBAN como texto, em formato longo, e a particao ``ano``/``mes``.
+
+    A fonte e larga (uma coluna ``VERBETE_<codigo>_<nome>`` por conta); o formato longo
+    tem uma linha por conta, com ``codigo_verbete``, ``nome_verbete``, ``valor`` e
+    ``simbolo_moeda``. Um membro sem linhas (so o cabecalho) da um quadro vazio com as
+    mesmas colunas.
+
+    Raises:
+        ValueError: membro sem linhas e sem ``AAAAMM`` no nome do membro nem do bruto.
+    """
+    skip = _preamble_skip(csv_path, ("#DATA_BASE", "#DATA", "DATA_BASE", "#"))
+    lf = _scan(csv_path, skip_rows=skip)
+    lf = lf.rename(
+        {c: _norm_col(c.lstrip("#").strip()) for c in lf.collect_schema().names()}
+    )
+    cols = lf.collect_schema().names()
+
+    if "agencia" in cols:
+        # A fonte antepoe um apóstrofo (marca de texto de planilha).
+        lf = lf.with_columns(pl.col("agencia").str.strip_prefix("'").alias("agencia"))
+
+    # Texto com espacos de preenchimento ("COMERCINHO      ").
+    lf = lf.with_columns(pl.col(pl.String).str.strip_chars())
+    # Contagem de agencias (so no arquivo por municipio): atributo da
+    # linha, nao verbete; sem isto viravam verbete_codigo "agen_*".
+    dim_candidates = {
+        "data_base",
+        "cnpj",
+        "nome_instituicao",
+        "agencia",
+        "codmun",
+        "municipio",
+        "uf",
+        "codmun_ibge",
+        "agen_esperadas",
+        "agen_processadas",
+    }
+    id_cols = [c for c in cols if c in dim_candidates]
+    verbete_cols = [c for c in cols if c not in dim_candidates]
+
+    primeiro = _first_value(lf, "data_base") if "data_base" in cols else None
+    if primeiro:
+        ano, mes = _extract_year_month(primeiro)
+    else:
+        # Sem linhas não há data-base: o período vem do nome do
+        # membro e, na falta dele, do nome do bruto. Sem data em
+        # nenhum dos dois não se adivinha a partição.
+        periodo = _periodo_do_nome(shown, raw_name)
+        if periodo is None:
+            raise ValueError(
+                "membro sem linhas e sem AAAAMM no nome do membro "
+                "nem do bruto: partição não inferida"
+            )
+        ano, mes = periodo
+    partitions = {"ano": ano, "mes": mes}
+    moeda = pl.lit(moeda_for_date(ano, mes)).alias("simbolo_moeda")
+
+    if verbete_cols:
+        parsed = {v: _parse_verbete(v) for v in verbete_cols}
+        lf_long = lf.unpivot(
+            index=id_cols,
+            on=verbete_cols,
+            variable_name="verbete_col",
+            value_name="valor",
+        )
+        lf_final = lf_long.with_columns(
+            pl.col("verbete_col")
+            .replace_strict(
+                {k: v[0] for k, v in parsed.items()},
+                return_dtype=pl.Utf8,
+            )
+            .alias("codigo_verbete"),
+            pl.col("verbete_col")
+            .replace_strict(
+                {k: v[1] for k, v in parsed.items()},
+                return_dtype=pl.Utf8,
+            )
+            .alias("nome_verbete"),
+            moeda,
+        ).drop("verbete_col")
+    else:
+        lf_final = lf.with_columns(
+            pl.lit(None, dtype=pl.String).alias("codigo_verbete"),
+            pl.lit(None, dtype=pl.String).alias("nome_verbete"),
+            pl.lit(None, dtype=pl.String).alias("valor"),
+            moeda,
+        )
+    return lf_final, partitions
+
+
 class BcbMicrodadosLakeConverter:
     """Universal Hive Lake converter for BCB SCR, ESTBAN, and COSIF datasets."""
 
@@ -739,6 +854,7 @@ class BcbMicrodadosLakeConverter:
                         alias=_alias(olinda_ds),
                         partition_keys=["ano", "mes"],
                         partition_types=partition_types_for(["ano", "mes"]),
+                        schema_version=SCHEMA_VERSION,
                     ),
                     force=force,
                 )
@@ -753,6 +869,7 @@ class BcbMicrodadosLakeConverter:
                         alias=_alias(odata_ds),
                         partition_keys=keys,
                         partition_types=partition_types_for(keys),
+                        schema_version=SCHEMA_VERSION,
                     ),
                     force=force,
                 )
@@ -766,6 +883,7 @@ class BcbMicrodadosLakeConverter:
                         alias=_alias(mensal_ds),
                         partition_keys=["ano", "mes"],
                         partition_types=partition_types_for(["ano", "mes"]),
+                        schema_version=SCHEMA_VERSION,
                     ),
                     force=force,
                 )
@@ -778,6 +896,7 @@ class BcbMicrodadosLakeConverter:
                     alias="cosif",
                     partition_keys=COSIF_PARTITION_KEYS,
                     partition_types=partition_types_for(COSIF_PARTITION_KEYS),
+                    schema_version=SCHEMA_VERSION,
                 ),
                 force=force,
             )
@@ -857,20 +976,27 @@ class BcbMicrodadosLakeConverter:
                 res.skipped += 1
                 return
             df, partitions = _read_olinda(raw_file, dataset)
-            contrato = _contrato(dataset)
-            if writer.is_current(raw_file, partitions=partitions, contract=contrato):
+            tipado = contrato(dataset)
+            if writer.is_current(raw_file, partitions=partitions, contract=tipado):
                 res.skipped += 1
                 return
             written = writer.write_polars(
-                df, src=raw_file, partitions=partitions, contract=contrato
+                df,
+                src=raw_file,
+                partitions=partitions,
+                contract=tipado,
+                converter=_CONVERTER,
             )
         except Exception as exc:
-            res.errors.append(f"Erro ao converter {dataset} {raw_file.name}: {exc}")
+            res.errors.append(
+                f"Erro ao converter {dataset} {raw_file.name}: {_uma_linha(exc)}"
+            )
             return
         if written.status == "skipped":
             res.skipped += 1
         else:
             res.converted += 1
+            _avisar(res, raw_file.name, written.cast_nulls)
 
     def _convert_odata(
         self, raw_file: Path, writers: dict[str, LakeWriter], res: ConvertResult
@@ -885,21 +1011,29 @@ class BcbMicrodadosLakeConverter:
         if writer is None:  # dataset fora desta tarefa
             return
         partitions = {} if ano is None else {"ano": ano}
+        tipado = contrato(spec.dataset)
         try:
-            if writer.is_current(raw_file, partitions=partitions):
+            if writer.is_current(raw_file, partitions=partitions, contract=tipado):
                 res.skipped += 1
                 return
             df, partitions = _read_odata(raw_file, spec, ano)
-            written = writer.write_polars(df, src=raw_file, partitions=partitions)
+            written = writer.write_polars(
+                df,
+                src=raw_file,
+                partitions=partitions,
+                contract=tipado,
+                converter=_CONVERTER,
+            )
         except Exception as exc:
             res.errors.append(
-                f"Erro ao converter {spec.dataset} {raw_file.name}: {exc}"
+                f"Erro ao converter {spec.dataset} {raw_file.name}: {_uma_linha(exc)}"
             )
             return
         if written.status == "skipped":
             res.skipped += 1
         else:
             res.converted += 1
+            _avisar(res, raw_file.name, written.cast_nulls)
 
     def inventory(self, input_dir: Path) -> list[Planned]:
         """Um ``Planned`` por arquivo bruto: o dataset que ele alimenta, ou por que não.
@@ -940,42 +1074,9 @@ class BcbMicrodadosLakeConverter:
         self, raw_file: Path, writer: LakeWriter, res: ConvertResult
     ) -> None:
         """Convert SCR.data files (annual ZIP or monthly CSV)."""
-
-        def build(csv_path: Path, name: str):
-            lf = _scan(csv_path, decimal_comma=True)
-            if lf.head(1).collect().height == 0:
-                return None
-            lf = lf.rename({c: _norm_col(c) for c in lf.collect_schema().names()})
-            cols = lf.collect_schema().names()
-
-            if "data_base" in cols:
-                ano, mes = _extract_year_month(_first_value(lf, "data_base"))
-            else:
-                ano, mes = _extract_year_month(name)
-
-            # Statistical secrecy: numero_de_operacoes == -1
-            if "numero_de_operacoes" in cols:
-                lf = lf.with_columns(
-                    pl.col("numero_de_operacoes").cast(pl.Float64, strict=False)
-                )
-                sigilo_expr = pl.col("numero_de_operacoes") == -1
-                lf = lf.with_columns(
-                    sigilo_expr.alias("sigilo"),
-                    pl.when(sigilo_expr)
-                    .then(None)
-                    .otherwise(pl.col("numero_de_operacoes"))
-                    .alias("numero_de_operacoes"),
-                )
-            else:
-                lf = lf.with_columns(pl.lit(False).alias("sigilo"))
-
-            lf = lf.with_columns(
-                pl.lit(ano).cast(pl.Int32).alias("ano"),
-                pl.lit(mes).cast(pl.Int32).alias("mes"),
-            )
-            return lf, {"ano": ano, "mes": mes}
-
-        _convert_members(raw_file, writer, res, "SCR", ENCODINGS[SCR_DATASET], build)
+        _convert_members(
+            raw_file, writer, res, "SCR", ENCODINGS[SCR_DATASET], _scr_build
+        )
 
     def _convert_estban(
         self,
@@ -1018,132 +1119,21 @@ class BcbMicrodadosLakeConverter:
                         writer.dataset_dir,
                         key,
                         digest,
+                        contrato(dataset),
                         writer.descriptor.layout_version,
                     ):
                         res.skipped += 1
                         tocado = True
                         continue
                 with _member_as_utf8(raw_file, name, ENCODINGS[dataset]) as csv_path:
-                    skip = _preamble_skip(
-                        csv_path, ("#DATA_BASE", "#DATA", "DATA_BASE", "#")
-                    )
-                    lf = _scan(csv_path, skip_rows=skip, schema_overrides=_ESTBAN_TEXTO)
-                    lf = lf.rename(
-                        {
-                            c: _norm_col(c.lstrip("#").strip())
-                            for c in lf.collect_schema().names()
-                        }
-                    )
-                    cols = lf.collect_schema().names()
+                    lf_final, partitions = _estban_build(csv_path, shown, raw_file.name)
                     tocado = True
-
-                    if "agencia" in cols:
-                        lf = lf.with_columns(
-                            pl.col("agencia")
-                            .cast(pl.Utf8)
-                            .str.strip_prefix("'")
-                            .alias("agencia")
-                        )
-
-                    # Texto com espacos de preenchimento ("COMERCINHO      ").
-                    lf = lf.with_columns(pl.col(pl.String).str.strip_chars())
-                    # Contagem de agencias (so no arquivo por municipio): atributo da
-                    # linha, nao verbete; sem isto viravam verbete_codigo "agen_*".
-                    agen_cols = [
-                        c for c in ("agen_esperadas", "agen_processadas") if c in cols
-                    ]
-                    if agen_cols:
-                        lf = lf.with_columns(
-                            pl.col(agen_cols).cast(pl.Int64, strict=False)
-                        )
-                    dim_candidates = {
-                        "data_base",
-                        "cnpj",
-                        "nome_instituicao",
-                        "agencia",
-                        "codmun",
-                        "municipio",
-                        "uf",
-                        "codmun_ibge",
-                        "agen_esperadas",
-                        "agen_processadas",
-                    }
-                    id_cols = [c for c in cols if c in dim_candidates]
-                    verbete_cols = [c for c in cols if c not in dim_candidates]
-
-                    primeiro = (
-                        _first_value(lf, "data_base") if "data_base" in cols else None
-                    )
-                    if primeiro:
-                        ano, mes = _extract_year_month(primeiro)
-                    else:
-                        # Sem linhas não há data-base: o período vem do nome do
-                        # membro e, na falta dele, do nome do bruto. Sem data em
-                        # nenhum dos dois não se adivinha a partição.
-                        periodo = _periodo_do_nome(shown, raw_file.name)
-                        if periodo is None:
-                            raise ValueError(
-                                "membro sem linhas e sem AAAAMM no nome do membro "
-                                "nem do bruto: partição não inferida"
-                            )
-                        ano, mes = periodo
-                        # Mesmos tipos do arquivo com linhas, onde a inferência
-                        # lê estas colunas como inteiro.
-                        lf = lf.with_columns(
-                            pl.col(
-                                [
-                                    c
-                                    for c in ("data_base", "codmun", "codmun_ibge")
-                                    if c in cols
-                                ]
-                            ).cast(pl.Int64, strict=False)
-                        )
-                    partitions = {"ano": ano, "mes": mes}
-
-                    if verbete_cols:
-                        parsed = {v: _parse_verbete(v) for v in verbete_cols}
-                        lf_long = lf.unpivot(
-                            index=id_cols,
-                            on=verbete_cols,
-                            variable_name="verbete_col",
-                            value_name="valor_raw",
-                        )
-                        lf_final = lf_long.with_columns(
-                            pl.col("verbete_col")
-                            .replace_strict(
-                                {k: v[0] for k, v in parsed.items()},
-                                return_dtype=pl.Utf8,
-                            )
-                            .alias("verbete_codigo"),
-                            pl.col("verbete_col")
-                            .replace_strict(
-                                {k: v[1] for k, v in parsed.items()},
-                                return_dtype=pl.Utf8,
-                            )
-                            .alias("verbete_nome"),
-                            pl.col("valor_raw")
-                            .cast(pl.Int64, strict=False)
-                            .alias("valor"),
-                            pl.lit(moeda_for_date(ano, mes)).alias("moeda"),
-                            pl.lit(ano).cast(pl.Int32).alias("ano"),
-                            pl.lit(mes).cast(pl.Int32).alias("mes"),
-                        ).drop(["verbete_col", "valor_raw"])
-                    else:
-                        lf_final = lf.with_columns(
-                            pl.lit("").alias("verbete_codigo"),
-                            pl.lit("").alias("verbete_nome"),
-                            pl.lit(None).cast(pl.Int64).alias("valor"),
-                            pl.lit(moeda_for_date(ano, mes)).alias("moeda"),
-                            pl.lit(ano).cast(pl.Int32).alias("ano"),
-                            pl.lit(mes).cast(pl.Int32).alias("mes"),
-                        )
-
-                    contrato = _contrato(dataset)
+                    tipado = contrato(dataset)
                     if writer.is_current(
                         raw_file,
                         partitions=partitions,
                         file_key_name=key,
-                        contract=contrato,
+                        contract=tipado,
                     ):
                         res.skipped += 1
                         continue
@@ -1152,15 +1142,18 @@ class BcbMicrodadosLakeConverter:
                         src=raw_file,
                         partitions=partitions,
                         file_key_name=key,
-                        contract=contrato,
+                        contract=tipado,
+                        converter=_CONVERTER,
                     )
                 if written.status == "skipped":
                     res.skipped += 1
                 else:
                     res.converted += 1
+                    _avisar(res, shown, written.cast_nulls)
             except Exception as exc:
                 res.errors.append(
-                    f"Erro ao converter ESTBAN {shown} em {raw_file.name}: {exc}"
+                    f"Erro ao converter ESTBAN {shown} em {raw_file.name}: "
+                    f"{_uma_linha(exc)}"
                 )
 
         # Só depois de todos os membros do bruto no lake, sem erro: um membro que
@@ -1172,26 +1165,22 @@ class BcbMicrodadosLakeConverter:
 
 @dataclass(frozen=True)
 class CosifInfo:
-    """Onde um membro do cosif cai: segmento, mes e esquema (nomes das colunas)."""
+    """Onde um membro do cosif cai: segmento e mes do grupo ``cosif_<seg>_<AAAAMM>``."""
 
     segmento: str
     ano: int
     mes: int
-    colunas: tuple[str, ...]
 
 
 def _cosif_build(csv_path: Path, name: str) -> tuple[pl.LazyFrame, CosifInfo] | None:
-    """Le o CSV do cosif (UTF-8) e devolve o ``LazyFrame`` final e a particao.
+    """Le o CSV do cosif (UTF-8) como texto e devolve o ``LazyFrame`` e a particao.
 
-    ``None`` para arquivo sem linhas ou marcador de mes sem dados.
+    As variantes de cabecalho da fonte (``DATA`` ou ``#DATA_BASE``, ``COD_CONGL`` ou
+    ``COD.CONGLOMERADO``...) chegam ao contrato com o mesmo nome. ``None`` para
+    arquivo sem linhas ou marcador de mes sem dados.
     """
     skip = _preamble_skip(csv_path, _COSIF_HEADER_PREFIXES)
-    lf = _scan(
-        csv_path,
-        skip_rows=skip,
-        decimal_comma=True,
-        schema_overrides=_COSIF_TEXTO,
-    )
+    lf = _scan(csv_path, skip_rows=skip)
     if lf.head(1).collect().height == 0:
         return None
 
@@ -1211,16 +1200,11 @@ def _cosif_build(csv_path: Path, name: str) -> tuple[pl.LazyFrame, CosifInfo] | 
         else:
             col_map[c] = norm
     lf = lf.rename(col_map)
-    schema = lf.collect_schema()
-    cols = schema.names()
+    cols = lf.collect_schema().names()
 
     # Layout de largura fixa (conglomerados 2007-2010): texto com espacos de
     # preenchimento e SALDO com espaco no lugar do sinal (" 0000...,18").
     lf = lf.with_columns(pl.col(pl.String).str.strip_chars())
-    if schema.get("saldo") == pl.String:
-        lf = lf.with_columns(
-            pl.col("saldo").str.replace(",", ".", literal=True).cast(pl.Float64)
-        )
 
     segmento = _identify_cosif_segmento(name)
     if "data_base" in cols:
@@ -1234,32 +1218,23 @@ def _cosif_build(csv_path: Path, name: str) -> tuple[pl.LazyFrame, CosifInfo] | 
         ano, mes = _extract_year_month(name)
 
     plano = "cosif_2025" if ano >= 2025 else "cosif_1988"
-    if "conta" in cols:
+    if "conta" in cols and plano == "cosif_1988":
+        # L8: comeca com '00' e tem 10 digitos no plano antigo
         lf = lf.with_columns(
-            pl.col("conta").cast(pl.Utf8).str.strip_chars().alias("conta")
-        )
-        if plano == "cosif_1988":
-            # L8: comeca com '00' e tem 10 digitos no plano antigo
-            lf = lf.with_columns(
-                pl.when(
-                    pl.col("conta").str.starts_with("00")
-                    & (pl.col("conta").str.len_chars() == 10)
-                )
-                .then(pl.col("conta").str.slice(2))
-                .otherwise(pl.col("conta"))
-                .alias("conta")
+            pl.when(
+                pl.col("conta").str.starts_with("00")
+                & (pl.col("conta").str.len_chars() == 10)
             )
+            .then(pl.col("conta").str.slice(2))
+            .otherwise(pl.col("conta"))
+            .alias("conta")
+        )
 
     lf = lf.with_columns(
-        pl.lit(moeda_for_date(ano, mes)).alias("moeda"),
-        pl.lit(plano).alias("plano"),
-        pl.lit(segmento).alias("segmento"),
-        pl.lit(ano).cast(pl.Int32).alias("ano"),
+        pl.lit(moeda_for_date(ano, mes)).alias("simbolo_moeda"),
+        pl.lit(plano).alias("plano_contas"),
     )
-    nomes = tuple(
-        sorted(c for c in lf.collect_schema().names() if c not in COSIF_PARTITION_KEYS)
-    )
-    return lf, CosifInfo(segmento, ano, mes, nomes)
+    return lf, CosifInfo(segmento, ano, mes)
 
 
 def _head_as_utf8(
@@ -1408,6 +1383,7 @@ def _cosif_do_lake(
     """
     if writer.force:
         return False
+    tipado = contrato("cosif")
     dataset_dir = writer.dataset_dir
     grupos: dict[Path, tuple[str, dict[str, dict[str, Any]]]] = {}
     por_chave: dict[str, list[Path]] = {}
@@ -1440,7 +1416,7 @@ def _cosif_do_lake(
                 if (
                     entrada is not None
                     and entrada.get("origin_sha256") == digest
-                    and entrada.get("contract_version") == COSIF_CONTRACT_VERSION
+                    and entrada.get("contract_version") == tipado.version
                     and entrada.get("converter_version") == COSIF_CONVERTER_VERSION
                 ):
                     brutos[key] = (raw_file, digest)
@@ -1478,14 +1454,16 @@ def _cosif_do_lake(
         ):
             return False
         gm = [
-            GroupMember(brutos[k][0], _nunca_lida, key=k, sha256=brutos[k][1])
+            GroupMember(
+                brutos[k][0], _nunca_lida, key=k, sha256=brutos[k][1], contract=tipado
+            )
             for k in membros
         ]
         if not writer.is_current_group(
             group_key,
             gm,
             partitions=partitions,
-            contract_version=COSIF_CONTRACT_VERSION,
+            contract_version=tipado.version,
             converter_version=COSIF_CONVERTER_VERSION,
             prune=True,
         ):
@@ -1506,7 +1484,7 @@ def _cosif_do_lake(
                     "",
                     k,
                     brutos[k][1],
-                    CosifInfo(partitions["segmento"], partitions["ano"], 0, ()),
+                    CosifInfo(partitions["segmento"], partitions["ano"], 0),
                 )
                 for k in chaves
             ],
@@ -1527,14 +1505,16 @@ def _convert_cosif_groups(
 
     O membro de um ZIP so se sabe de que mes e segmento e depois de olhar o inicio
     dele (``_cosif_peek``); os membros do mesmo segmento e mes viram o grupo
-    ``cosif_<segmento>_<AAAAMM>``. Membros de esquemas diferentes (nomes de colunas
-    diferentes) no mesmo mes e segmento nao se misturam: o primeiro esquema (na
-    ordem da chave dos membros) fica com a chave simples e os demais com ``-v2``,
-    ``-v3``... Com algum membro ilegivel, o grupo nao descarta os membros ausentes
-    da lista (``prune=False``): nao se sabe a que grupo ele pertencia.
+    ``cosif_<segmento>_<AAAAMM>``. Todos os membros passam pelo mesmo contrato
+    (``contratos/cosif.columns.toml``), entao as variantes de cabecalho da fonte
+    (com ou sem ``ATRIBUTO``, ``AGENCIA``, ``REALIZAVEL ATE 3M``...) cabem num grupo so:
+    a coluna que um membro nao traz fica nula. Com algum membro ilegivel, o grupo nao
+    descarta os membros ausentes da lista (``prune=False``): nao se sabe a que grupo
+    ele pertencia.
     """
     if _cosif_do_lake(raw_files, writer, res):
         return
+    tipado = contrato("cosif")
     members: list[_CosifMember] = []
     inspection_failed = False
     for raw_file in sorted(raw_files):
@@ -1551,7 +1531,8 @@ def _convert_cosif_groups(
                 info = _cosif_peek(raw_file, name, shown)
             except Exception as exc:
                 res.errors.append(
-                    f"Erro ao converter COSIF {shown} em {raw_file.name}: {exc}"
+                    f"Erro ao converter COSIF {shown} em {raw_file.name}: "
+                    f"{_uma_linha(exc)}"
                 )
                 inspection_failed = True
                 continue
@@ -1568,54 +1549,50 @@ def _convert_cosif_groups(
     # Uma conexão DuckDB para todos os grupos (``LakeWriter.session()``), em vez
     # de uma por grupo; fecha ao fim do laço, antes da limpeza.
     with writer.session():
-        for (segmento, ano, mes), month_members in sorted(by_month.items()):
-            variants: dict[tuple[str, ...], list[_CosifMember]] = {}
-            for m in month_members:
-                variants.setdefault(m.info.colunas, []).append(m)
-            base = f"cosif_{segmento}_{ano:04d}{mes:02d}"
+        for (segmento, ano, mes), group in sorted(by_month.items()):
+            group_key = f"cosif_{segmento}_{ano:04d}{mes:02d}"
             partitions = {"segmento": segmento, "ano": ano, "mes": f"{mes:02d}"}
             target = writer.dataset_dir / "/".join(
                 f"{k}={v}" for k, v in partitions.items()
             )
             keep, ok = partitions_done.setdefault(target, (set(), True))
-            if len(variants) > 1:
-                logger.warning(
-                    "cosif: %s/%04d%02d tem %d esquemas de colunas; "
-                    "um Parquet por esquema",
-                    segmento,
-                    ano,
-                    mes,
-                    len(variants),
-                )
-            for n, group in enumerate(variants.values(), start=1):
-                group_key = base if n == 1 else f"{base}-v{n}"
-                keep.add(group_key)
-                try:
+            keep.add(group_key)
+            try:
+                options = {
+                    "partitions": partitions,
+                    "contract_version": tipado.version,
+                    "converter_version": COSIF_CONVERTER_VERSION,
+                    "prune": not inspection_failed,
+                }
+                # Antes de decodificar qualquer CSV: o mes que ja esta no lake com os
+                # mesmos brutos e o mesmo contrato e pulado sem tipar nada.
+                leves = [
+                    GroupMember(
+                        m.raw_file,
+                        _nunca_lida,
+                        key=m.key,
+                        sha256=m.sha256,
+                        contract=tipado,
+                    )
+                    for m in group
+                ]
+                if writer.is_current_group(group_key, leves, **options):
+                    res.skipped += len(group)
+                else:
                     with ExitStack() as stack:
-                        gm = [_group_member(m, stack) for m in group]
-                        options = {
-                            "partitions": partitions,
-                            "contract_version": COSIF_CONTRACT_VERSION,
-                            "converter_version": COSIF_CONVERTER_VERSION,
-                            "prune": not inspection_failed,
-                        }
-                        if writer.is_current_group(group_key, gm, **options):
-                            res.skipped += len(gm)
-                        else:
-                            written = writer.write_group(
-                                group_key,
-                                gm,
-                                converter="bcb-microdados-fetcher",
-                                **options,
-                            )
-                            res.converted += len(written.written)
-                            res.skipped += len(written.kept)
-                except Exception as exc:
-                    ok = False
-                    partitions_done[target] = (keep, False)
-                    res.errors.append(f"Erro ao converter COSIF {group_key}: {exc}")
-                    continue
-                _legacy_cosif_cleanup(writer.dataset_dir, group)
+                        gm = [_group_member(m, stack, res) for m in group]
+                        written = writer.write_group(
+                            group_key, gm, converter=_CONVERTER, **options
+                        )
+                    res.converted += len(written.written)
+                    res.skipped += len(written.kept)
+            except Exception as exc:
+                partitions_done[target] = (keep, False)
+                res.errors.append(
+                    f"Erro ao converter COSIF {group_key}: {_uma_linha(exc)}"
+                )
+                continue
+            _legacy_cosif_cleanup(writer.dataset_dir, group)
     if not inspection_failed:
         for target, (keep, ok) in partitions_done.items():
             if ok:
@@ -1641,46 +1618,55 @@ def _report_legacy_cosif(dataset_dir: Path, res: ConvertResult) -> None:
         )
 
 
-def _group_member(m: _CosifMember, stack: ExitStack) -> GroupMember:
-    """Membro do grupo; o CSV so e decodificado se o membro tiver de ser escrito."""
+def _group_member(m: _CosifMember, stack: ExitStack, res: ConvertResult) -> GroupMember:
+    """Membro do grupo, ja tipado pelo contrato do cosif.
 
-    def data() -> pl.LazyFrame:
-        csv_path = stack.enter_context(
-            _member_as_utf8(m.raw_file, m.name, ENCODINGS["cosif"])
+    O CSV decodificado fica vivo na ``stack`` ate o grupo ser gravado. Valor que nao
+    casa com o tipo vira nulo dentro do limite do contrato (e entra em
+    ``res.warnings``); acima dele, ou com coluna que o contrato nao declara, o erro
+    do motor sobe com a coluna e os exemplos.
+    """
+    csv_path = stack.enter_context(
+        _member_as_utf8(m.raw_file, m.name, ENCODINGS["cosif"])
+    )
+    built = _cosif_build(csv_path, m.shown)
+    if built is None:
+        raise ValueError(f"{m.shown}: sem linhas na conversao completa")
+    if built[1] != m.info:
+        raise ValueError(f"{m.shown}: segmento ou mes mudaram na leitura")
+    lf = built[0]
+    if "data_base" in lf.collect_schema().names():
+        # Um membro e um mes: so a primeira linha define a pasta, entao as
+        # outras tem de concordar (senao o mes seria gravado na pasta errada).
+        esperado = f"{m.info.ano:04d}{m.info.mes:02d}"
+        meses = (
+            lf.select(pl.col("data_base").str.slice(0, 6).drop_nulls().unique().sort())
+            .collect()
+            .to_series()
+            .to_list()
         )
-        built = _cosif_build(csv_path, m.shown)
-        if built is None:
-            raise ValueError(f"{m.shown}: sem linhas na conversao completa")
-        if built[1] != m.info:
-            raise ValueError(f"{m.shown}: segmento, mes ou colunas mudaram na leitura")
-        lf = built[0]
-        if "data_base" in m.info.colunas:
-            # Um membro e um mes: so a primeira linha define a pasta, entao as
-            # outras tem de concordar (senao o mes seria gravado na pasta errada).
-            esperado = f"{m.info.ano:04d}{m.info.mes:02d}"
-            meses = (
-                lf.select(
-                    pl.col("data_base")
-                    .cast(pl.String)
-                    .str.strip_chars()
-                    .str.slice(0, 6)
-                    .drop_nulls()
-                    .unique()
-                    .sort()
-                )
-                .collect()
-                .to_series()
-                .to_list()
+        if set(meses) != {esperado}:
+            raise ValueError(
+                f"{m.shown}: mais de uma data_base no mesmo arquivo "
+                f"({len(meses)} meses: {', '.join(meses[:6])}); a primeira "
+                f"linha e de {esperado}. Arquivo nao gravado"
             )
-            if set(meses) != {esperado}:
-                raise ValueError(
-                    f"{m.shown}: mais de uma data_base no mesmo arquivo "
-                    f"({len(meses)} meses: {', '.join(meses[:6])}); a primeira "
-                    f"linha e de {esperado}. Arquivo nao gravado"
-                )
-        return lf
-
-    return GroupMember(m.raw_file, data, key=m.key, sha256=m.sha256)
+    tipado = contrato("cosif")
+    try:
+        conforme = conform_polars(lf, tipado, partition_keys=COSIF_PARTITION_KEYS)
+    except TiposError as exc:
+        raise ValueError(f"{m.shown}: {exc}") from exc
+    _avisar(res, m.shown, dict(conforme.cast_nulls))
+    return GroupMember(
+        m.raw_file,
+        conforme.data,
+        key=m.key,
+        sha256=m.sha256,
+        contract=tipado,
+        cast_nulls=conforme.cast_nulls,
+        cast_report=conforme.cast_report,
+        missing_columns=conforme.missing,
+    )
 
 
 converter = BcbMicrodadosLakeConverter()

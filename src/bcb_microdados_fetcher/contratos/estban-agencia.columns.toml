@@ -1,0 +1,100 @@
+# Contrato de colunas do dataset bcb-microdados/estban-agencia (ESTBAN por agência).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o CSV mensal do ZIP (Latin-1, ponto e vírgula, duas
+# linhas de título antes do cabeçalho) e o Parquet tipado que o conversor grava (um por mês, partições ano e mes).
+# A fonte é larga (uma coluna VERBETE_<código>_<nome> por conta). O conversor a desdobra em formato longo, uma
+# linha por conta, e acrescenta três colunas derivadas em texto: codigo_verbete e nome_verbete (lidos do cabeçalho
+# da coluna; um verbete composto fica com os códigos unidos por "+") e simbolo_moeda (a moeda vigente na data-base:
+# Cz$, NCz$, Cr$, CR$ ou R$). Padding de espaços dos textos e o apóstrofo que a fonte põe antes do CNPJ da agência
+# (marca de texto de planilha) são retirados antes do contrato.
+# Valores em unidades inteiras da moeda vigente (sem centavos): decimal(20,0). Falha de cast derruba o mês.
+
+[dataset]
+id = "estban-agencia"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "competencia"
+nome_na_fonte = ["#DATA_BASE", "DATA_BASE"]
+tipo = "date"
+formato = "aaaamm"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Mês da data-base, como primeiro dia do mês. Coincide com as partições ano e mes."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["UF"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Sigla da UF do município. Nula nas linhas da fonte sem município informado."
+
+[[coluna]]
+nome = "codigo_municipio_bcb"
+nome_na_fonte = ["CODMUN"]
+tipo = "string"
+descricao = "Código do município no cadastro do BCB (4 ou 5 dígitos), diferente do código do IBGE. Nulo nas linhas sem município informado."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["MUNICIPIO"]
+tipo = "string"
+descricao = "Nome do município, como a fonte publica (maiúsculas, sem acento). Nulo nas linhas sem município informado."
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["CNPJ"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "CNPJ básico (8 primeiros dígitos) da instituição financeira, com zeros à esquerda; 00000000 é o Banco do Brasil."
+
+[[coluna]]
+nome = "nome_instituicao"
+nome_na_fonte = ["NOME_INSTITUICAO"]
+tipo = "string"
+descricao = "Nome da instituição financeira, como a fonte publica."
+
+[[coluna]]
+nome = "cnpj_agencia"
+nome_na_fonte = ["AGENCIA"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "CNPJ completo da agência (14 dígitos, sem máscara): o CNPJ básico da instituição mais a ordem e o dígito verificador da agência. Tem nome próprio porque cnpj_basico já guarda o CNPJ da instituição. A fonte o chama de AGENCIA e antepõe um apóstrofo, que o conversor retira."
+
+[[coluna]]
+nome = "codigo_municipio_ibge"
+nome_na_fonte = ["CODMUN_IBGE"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do município no IBGE (7 dígitos). Nulo nas linhas sem município informado e nos municípios que a fonte não casou com o IBGE."
+
+[[coluna]]
+nome = "codigo_verbete"
+nome_na_fonte = ["codigo_verbete"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do verbete do ESTBAN (três dígitos, como 110 ou 160); um verbete composto junta os códigos com +, como 141+142. Coluna derivada do cabeçalho da fonte."
+
+[[coluna]]
+nome = "nome_verbete"
+nome_na_fonte = ["nome_verbete"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do verbete como o cabeçalho da fonte o abrevia (em minúsculas, com underscore), por exemplo disponibilidades ou operacoes_de_credito. Coluna derivada do cabeçalho da fonte; nulo/vazio nas linhas de arquivo sem verbetes."
+
+[[coluna]]
+nome = "valor"
+nome_na_fonte = ["valor"]
+tipo = "decimal(20,0)"
+separador_decimal = ","
+descricao = "Saldo do verbete, em unidades inteiras da moeda vigente na data-base (simbolo_moeda). Pode ser negativo. Nulo quando a fonte deixa o campo em branco."
+
+[[coluna]]
+nome = "simbolo_moeda"
+nome_na_fonte = ["simbolo_moeda"]
+tipo = "string"
+obrigatoria = true
+descricao = "Símbolo da moeda vigente na data-base: Cz$ (até 1988-12), NCz$ (até 1990-02), Cr$ (até 1993-07), CR$ (até 1994-06) e R$ depois. Coluna derivada da data-base."

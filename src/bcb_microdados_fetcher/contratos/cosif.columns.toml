@@ -1,0 +1,132 @@
+# Contrato de colunas do dataset bcb-microdados/cosif (balancetes e balanços do COSIF).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve os CSVs mensais por segmento do ZIP (cp1252, ponto e
+# vírgula, três a quatro linhas de título antes do cabeçalho) e o Parquet tipado que o conversor grava: um por
+# segmento e mês (partições segmento, ano e mes), com todos os membros do mês do segmento juntos.
+# A fonte tem quatro leiautes de cabeçalho, que este contrato une: DATA;CNPJ;NOME INSTITUICAO;ATRIBUTO;DOCUMENTO;...
+# (instituições, 1994-08 a 2010-09), DATA;COD.CONGLOMERADO;NOME CONGLOMERADO;ATRIBUTO;DOCUMENTO;... (conglomerados,
+# 1994-08 a 2010-09), #DATA_BASE;DOCUMENTO;CNPJ;AGENCIA;NOME_INSTITUICAO;COD_CONGL;NOME_CONGL;TAXONOMIA;CONTA;
+# NOME_CONTA;SALDO (de 1988-07 em diante) e esse último com REALIZAVEL ATE 3M e REALIZAVEL APOS 3M (2017-01 a 03).
+# A coluna que um leiaute não traz fica nula. O conversor acrescenta duas colunas derivadas em texto, simbolo_moeda
+# e plano_contas, retira o preenchimento de espaços dos textos e, no plano de contas antigo, os dois zeros à esquerda
+# de uma conta de 10 dígitos (0010000007 vale 10000007, o código de 8 dígitos do plano).
+# SALDO usa vírgula decimal, duas casas (decimal(20,2)); pode ser negativo e, nos leiautes de largura fixa de
+# 1994 a 2010, vem com zeros e espaço à esquerda (" 0000107215340967,06"). Falha de cast derruba o mês.
+
+[dataset]
+id = "cosif"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "competencia"
+nome_na_fonte = ["DATA", "#DATA_BASE", "DATA_BASE"]
+tipo = "date"
+formato = "aaaamm"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Mês da data-base do balancete, como primeiro dia do mês. Coincide com as partições ano e mes."
+
+[[coluna]]
+nome = "codigo_documento"
+nome_na_fonte = ["DOCUMENTO"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do documento contábil da instituição (4010, 4016, 4020, 4026 nos balancetes de instituições; 4040 e 4046 nos de conglomerados financeiros; 4060 e 4066 nos prudenciais)."
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["CNPJ"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "CNPJ básico (8 primeiros dígitos) da instituição, com zeros à esquerda; 00000000 é o Banco do Brasil. Nos conglomerados prudenciais pode ser um código alfanumérico (C0085111). Ausente nos leiautes de conglomerado de 1994 a 2010."
+
+[[coluna]]
+nome = "codigo_agencia"
+nome_na_fonte = ["AGENCIA"]
+tipo = "string"
+descricao = "Código da agência, quando o balancete é por agência (a fonte a chama de AGENCIA). Nulo nos balancetes das publicações atuais."
+
+[[coluna]]
+nome = "nome_instituicao"
+nome_na_fonte = ["NOME_INSTITUICAO", "NOME INSTITUICAO"]
+tipo = "string"
+descricao = "Nome da instituição financeira, como a fonte publica."
+
+[[coluna]]
+nome = "codigo_conglomerado"
+nome_na_fonte = ["COD_CONGL", "COD.CONGLOMERADO", "COD_CONGLOMERADO"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do conglomerado (C seguido de 7 dígitos, como C0049906). Nulo nas linhas de instituições fora de conglomerado."
+
+[[coluna]]
+nome = "nome_conglomerado"
+nome_na_fonte = ["NOME_CONGL", "NOME CONGLOMERADO", "NOME_CONGLOMERADO"]
+tipo = "string"
+descricao = "Nome do conglomerado, como a fonte publica."
+
+[[coluna]]
+nome = "taxonomia"
+nome_na_fonte = ["TAXONOMIA"]
+tipo = "string"
+descricao = "Classificação da instituição por tipo (por exemplo BANCO DO BRASIL - BANCO MULTIPLO ou CONGLOMERADO FINANCEIRO), por extenso."
+
+[[coluna]]
+nome = "atributo"
+nome_na_fonte = ["ATRIBUTO"]
+tipo = "string"
+descricao = "Letra de atributo do leiaute de 1994 a 2010 (por exemplo L, U, G), como a fonte publica. Nula nos demais leiautes."
+
+[[coluna]]
+nome = "codigo_conta"
+nome_na_fonte = ["CONTA"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da conta contábil no plano COSIF, com zeros à esquerda (8 dígitos no plano até 2024 e 10 dígitos no plano de 2025). O plano vigente está em plano_contas."
+
+[[coluna]]
+nome = "nome_conta"
+nome_na_fonte = ["NOME_CONTA", "NOME CONTA"]
+tipo = "string"
+descricao = "Nome da conta contábil, como a fonte publica (a caixa muda de um ano para outro)."
+
+[[coluna]]
+nome = "valor_saldo"
+nome_na_fonte = ["SALDO"]
+tipo = "decimal(20,2)"
+separador_decimal = ","
+obrigatoria = true
+unidade = "moeda vigente (ver simbolo_moeda)"
+descricao = "Saldo da conta na data-base, na moeda vigente do mês (simbolo_moeda), em unidades da moeda com duas casas. Pode ser negativo."
+
+[[coluna]]
+nome = "valor_realizavel_ate_3_meses"
+nome_na_fonte = ["REALIZAVEL ATE 3M"]
+tipo = "decimal(20,2)"
+separador_decimal = ","
+unidade = "moeda vigente (ver simbolo_moeda)"
+descricao = "Parcela do saldo realizável em até 3 meses. Só os balancetes de 2017-01 a 2017-03 trazem esta coluna; nas demais linhas é nula."
+
+[[coluna]]
+nome = "valor_realizavel_apos_3_meses"
+nome_na_fonte = ["REALIZAVEL APOS 3M"]
+tipo = "decimal(20,2)"
+separador_decimal = ","
+unidade = "moeda vigente (ver simbolo_moeda)"
+descricao = "Parcela do saldo realizável depois de 3 meses. Só os balancetes de 2017-01 a 2017-03 trazem esta coluna; nas demais linhas é nula."
+
+[[coluna]]
+nome = "simbolo_moeda"
+nome_na_fonte = ["simbolo_moeda"]
+tipo = "string"
+obrigatoria = true
+descricao = "Símbolo da moeda vigente na data-base: Cz$ (até 1988-12), NCz$ (até 1990-02), Cr$ (até 1993-07), CR$ (até 1994-06) e R$ depois. Coluna derivada da data-base."
+
+[[coluna]]
+nome = "plano_contas"
+nome_na_fonte = ["plano_contas"]
+tipo = "string"
+obrigatoria = true
+descricao = "Plano de contas do COSIF vigente na data-base: cosif_1988 (até 2024-12) ou cosif_2025 (desde 2025-01). Coluna derivada da data-base."

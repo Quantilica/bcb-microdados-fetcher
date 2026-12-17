@@ -1,0 +1,75 @@
+# Contrato de colunas do dataset bcb-microdados/juros-mensal.
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades TaxasJurosMensalPorMes do serviço Olinda taxaJuros v2 e o
+# Parquet tipado que o conversor grava (um por ano de anoMes, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "juros-mensal"
+contract_version = 2
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "data_mes"
+nome_na_fonte = ["Mes"]
+tipo = "date"
+formato = "mmm-aaaa"
+obrigatoria = true
+descricao = "Mês da taxa, escrito pela fonte como MMM-AAAA (Jan-2026) e gravado como primeiro dia do mês. É o mesmo mês de competencia."
+
+[[coluna]]
+nome = "nome_modalidade"
+nome_na_fonte = ["Modalidade", "modalidade"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome da modalidade de crédito, incluindo o indexador (por exemplo Financiamento imobiliário com taxas de mercado - Prefixado)."
+
+[[coluna]]
+nome = "posicao"
+nome_na_fonte = ["Posicao"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Posição da instituição no ranking de taxas da modalidade (1 é a menor taxa)."
+
+[[coluna]]
+nome = "nome_instituicao_financeira"
+nome_na_fonte = ["InstituicaoFinanceira"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome da instituição financeira, como a fonte publica."
+
+[[coluna]]
+nome = "percentual_juros_ao_mes"
+nome_na_fonte = ["TaxaJurosAoMes"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "% ao mês"
+obrigatoria = true
+descricao = "Taxa média de juros ao mês da instituição na modalidade e no período."
+
+[[coluna]]
+nome = "percentual_juros_ao_ano"
+nome_na_fonte = ["TaxaJurosAoAno"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "% ao ano"
+obrigatoria = true
+descricao = "Taxa média de juros ao ano da instituição na modalidade e no período."
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj8"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "CNPJ básico (8 primeiros dígitos) da instituição financeira, com zeros à esquerda."
+
+[[coluna]]
+nome = "competencia"
+nome_na_fonte = ["anoMes"]
+tipo = "date"
+formato = "aaaamm"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Mês da taxa, como primeiro dia do mês; a fonte o escreve AAAA-MM. Coincide com a partição ano."
