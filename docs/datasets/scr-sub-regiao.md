@@ -86,7 +86,7 @@ As descrições vêm da especificação Swagger do serviço Olinda `scr_sub_regi
 | `codigo_sub_regiao` | `SUB_REGIAO` | texto | Sub-região: os dois primeiros dígitos do CEP de residência do cliente (00 a 99), como texto com zero à esquerda. | — | — |
 | `modalidade` | `MODALIDADE` | texto | Modalidade da operação de crédito, por extenso. | — | — |
 | `risco` | `RISCO` | texto | Classificação de risco da operação (Resolução nº 2.682/1999): AA-C ou D-H até 2024-12; nula nos meses de 2025, em que a fonte não a traz; N/D desde 2026-01. O N/D é o texto da fonte e se mantém. | — | — |
-| `quantidade_operacoes` | `OPERACOES` | inteiro | Número de operações do recorte. | operações | — |
+| `quantidade_operacoes` | `OPERACOES` | inteiro | Número de operações do recorte. Cinco linhas de 2012-01 a 2012-04 (UF NI, modalidade Não Identificado) trazem valor negativo, como o estouro de um inteiro de 32 bits na fonte (por exemplo -1835607862 no lugar de 2459359434); o lake as espelha, sem corrigir. | operações | — |
 | `valor_carteira` | `CARTEIRA` | decimal | Valor da carteira ativa do recorte. | R$ mil | — |
 | `valor_a_vencer_ate_90_dias` | `A_VENCER_ATE_90_DIAS` | decimal | Valor dos créditos a vencer em até 90 dias. | R$ mil | — |
 | `valor_a_vencer_de_91_a_360_dias` | `A_VENCER_DE_91_A_360_DIAS` | decimal | Valor dos créditos a vencer de 91 a 360 dias. | R$ mil | — |
@@ -101,13 +101,14 @@ As descrições vêm da especificação Swagger do serviço Olinda `scr_sub_regi
 - Dataset `bcb-microdados/scr-sub-regiao`, particionado por `ano` e `mes`; um Parquet por mês.
 - O Parquet é tipado pelo contrato de colunas `contratos/scr-sub-regiao.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
 - `DATA_BASE` vira as partições `ano` e `mes` e sai das colunas; o arquivo precisa ter um único mês.
-- `codigo_sub_regiao` é texto (preserva o zero à esquerda); valores (`valor_*`, em R$ mil) são decimais exatos de 20 dígitos e 2 casas; `quantidade_operacoes` é inteiro de 32 bits.
+- `codigo_sub_regiao` é texto (preserva o zero à esquerda); valores (`valor_*`, em R$ mil) são decimais exatos de 20 dígitos e 2 casas; `quantidade_operacoes` é inteiro de 64 bits (um valor perto de 2 bilhões já aparece na fonte).
 - Nos meses de 2025, em que a fonte não traz classe de risco, a coluna `risco` é toda nula; o Parquet a grava como texto (o tipo do contrato), nunca como tipo nulo. Desde 2026-01 a fonte traz o texto `N/D`, que se mantém.
 - Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `cliente` → `tipo_cliente`, `estado` → `sigla_uf`, `sub_regiao` → `codigo_sub_regiao`, `operacoes` → `quantidade_operacoes`, `carteira` → `valor_carteira`, `a_vencer_ate_90_dias` → `valor_a_vencer_ate_90_dias`, `a_vencer_de_91_a_360_dias` → `valor_a_vencer_de_91_a_360_dias`, `a_vencer_de_361_a_1080_dias` → `valor_a_vencer_de_361_a_1080_dias`, `a_vencer_de_1081_a_1800_dias` → `valor_a_vencer_de_1081_a_1800_dias`, `a_vencer_de_1801_a_5400_dias` → `valor_a_vencer_de_1801_a_5400_dias`, `a_vencer_acima_de_5400_dias` → `valor_a_vencer_acima_de_5400_dias`, `vencido_acima_de_15_dias` → `valor_vencido_acima_de_15_dias`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
 - **Valores em milhares de reais.** O SCR.data está em reais; este dataset está em R$ mil. Dividindo os valores daqui por 1 milhão chega-se a R$ bilhões, e os totais por tipo de cliente ficam entre 0,89 e 1,01 do SCR.data no mesmo mês (conferido em 2026-11-07, em 2012-07 e 2026-07/08).
+- **Operações negativas na fonte.** Cinco linhas de 2012-01 a 2012-04 (`sigla_uf` `NI`, modalidade `Não Identificado`) trazem `quantidade_operacoes` negativo (por exemplo -1.835.607.862): o inteiro de 32 bits da fonte estourou, e o valor certo seria o negativo mais 2^32. O lake as espelha como a fonte as publica.
 - **Vencido acima de 15 dias**, não de 90: não é a mesma medida da inadimplência do SCR.data.
 - **Classe de risco com quebra.** `AA-C` e `D-H` existem até 2024-12; em 2025 a coluna vem vazia; desde 2026-01 vem `N/D`. Séries por risco terminam em 2024.
 - **`Não Identificado`** agrupa as modalidades com poucas operações numa sub-região; a soma por modalidade não é o total da modalidade no sistema financeiro.

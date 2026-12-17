@@ -46,9 +46,9 @@ descricao = "Classificação de risco da operação (Resolução nº 2.682/1999)
 [[coluna]]
 nome = "quantidade_operacoes"
 nome_na_fonte = ["OPERACOES"]
-tipo = "int32"
+tipo = "int64"
 unidade = "operações"
-descricao = "Número de operações do recorte."
+descricao = "Número de operações do recorte. Cinco linhas de 2012-01 a 2012-04 (UF NI, modalidade Não Identificado) trazem valor negativo, como o estouro de um inteiro de 32 bits na fonte (por exemplo -1835607862 no lugar de 2459359434); o lake as espelha, sem corrigir."
 
 [[coluna]]
 nome = "valor_carteira"

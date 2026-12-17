@@ -45,7 +45,7 @@ descricao = "CNPJ básico (8 primeiros dígitos) da instituição, com zeros à 
 nome = "codigo_agencia"
 nome_na_fonte = ["AGENCIA"]
 tipo = "string"
-descricao = "Código da agência, quando o balancete é por agência (a fonte a chama de AGENCIA). Nulo nos balancetes das publicações atuais."
+descricao = "Código da agência, quando o balancete é por agência (a fonte a chama de AGENCIA). Vem vazio em todas as linhas do acervo conferido (82,6 milhões de linhas, de 1988-07 a 2026-09)."
 
 [[coluna]]
 nome = "nome_instituicao"

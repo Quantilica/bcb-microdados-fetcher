@@ -106,7 +106,7 @@ A descrição de cada documento está no Catálogo de Documentos (Cadoc) e no ca
 | `competencia` | `DATA` / `#DATA_BASE` / `DATA_BASE` | data | Mês da data-base do balancete, como primeiro dia do mês. Coincide com as partições ano e mes. | — | — |
 | `codigo_documento` | `DOCUMENTO` | texto | Código do documento contábil da instituição (4010, 4016, 4020, 4026 nos balancetes de instituições; 4040 e 4046 nos de conglomerados financeiros; 4060 e 4066 nos prudenciais). | — | — |
 | `cnpj_basico` | `CNPJ` | texto | CNPJ básico (8 primeiros dígitos) da instituição, com zeros à esquerda; 00000000 é o Banco do Brasil. Nos conglomerados prudenciais pode ser um código alfanumérico (C0085111). Ausente nos leiautes de conglomerado de 1994 a 2010. | — | — |
-| `codigo_agencia` | `AGENCIA` | texto | Código da agência, quando o balancete é por agência (a fonte a chama de AGENCIA). Nulo nos balancetes das publicações atuais. | — | — |
+| `codigo_agencia` | `AGENCIA` | texto | Código da agência, quando o balancete é por agência (a fonte a chama de AGENCIA). Vem vazio em todas as linhas do acervo conferido (82,6 milhões de linhas, de 1988-07 a 2026-09). | — | — |
 | `nome_instituicao` | `NOME_INSTITUICAO` / `NOME INSTITUICAO` | texto | Nome da instituição financeira, como a fonte publica. | — | — |
 | `codigo_conglomerado` | `COD_CONGL` / `COD.CONGLOMERADO` / `COD_CONGLOMERADO` | texto | Código do conglomerado (C seguido de 7 dígitos, como C0049906). Nulo nas linhas de instituições fora de conglomerado. | — | — |
 | `nome_conglomerado` | `NOME_CONGL` / `NOME CONGLOMERADO` / `NOME_CONGLOMERADO` | texto | Nome do conglomerado, como a fonte publica. | — | — |
@@ -143,7 +143,7 @@ A descrição de cada documento está no Catálogo de Documentos (Cadoc) e no ca
 - **Moeda da época.** Até 1994-06 os saldos estão em Cz$, NCz$, Cr$ ou CR$, sem conversão nem correção monetária. A coluna `simbolo_moeda` indica o padrão de cada linha.
 - **Prudencial com código no lugar do CNPJ.** No segmento prudencial, parte das linhas traz o código do conglomerado (por exemplo `C0085111`) na coluna `cnpj_basico`. Para agregar por conglomerado use `codigo_conglomerado`.
 - **Segmentos que acabaram.** `sociedades` vai até 2017-09 e `conglomerados` até 2021-12; o prudencial começa em 2014-01. Séries por segmento têm esses cortes.
-- **`codigo_agencia` está sempre vazia** em todas as 40,6 milhões de linhas em que a coluna existe (conferido em 2026-11-07).
+- **`codigo_agencia` está sempre vazia**: em todas as 82,6 milhões de linhas do acervo (1988-07 a 2026-09), inclusive nas 40,6 milhões em que o cabeçalho da fonte tem a coluna (conferido em 2026-12-17).
 - **Publicação trimestral.** Desde o Comunicado 44.132/2025 os meses de cada trimestre só saem dois a três meses depois do fim do trimestre.
 
 ## Exemplos

@@ -500,7 +500,7 @@ def test_sub_regiao_nao_cai_no_conversor_do_scr(tmp_path: Path) -> None:
     df = pl.read_parquet(next(dataset_dir.rglob("*.parquet")))
     assert df.schema["codigo_sub_regiao"] == pl.String
     assert set(df["risco"].to_list()) <= {"AA-C", "D-H"}
-    assert df.schema["quantidade_operacoes"] == pl.Int32
+    assert df.schema["quantidade_operacoes"] == pl.Int64
     assert df.schema["valor_carteira"] == pl.Decimal(20, 2)
 
 

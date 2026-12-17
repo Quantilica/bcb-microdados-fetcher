@@ -10,6 +10,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Adicionado
 
 - **Contrato de colunas** (`src/bcb_microdados_fetcher/contratos/<dataset>.columns.toml`, 23 arquivos empacotados com o fetcher e lidos por `bcb_microdados_fetcher.lake.contrato()`): nomes descritivos, nome na fonte (por era), tipo, formato, sentinelas, descrição e unidade de cada coluna dos 23 datasets. A tabela Variáveis de cada página em `docs/datasets/` passa a derivar deles.
+- Conferência dos contratos sobre o bruto inteiro (as versões vigentes de cada arquivo, 4.382 arquivos e membros de ZIP, 853,5 milhões de linhas dos 23 datasets): nenhuma falha de cast e nenhuma coluna fora do contrato. Dois achados entraram nos contratos: `scr-sub-regiao.quantidade_operacoes` é `int64` (cinco linhas de 2012 trazem o estouro de um inteiro de 32 bits da fonte, valores negativos que o lake espelha) e `cosif.codigo_agencia` vem vazio em todas as linhas.
 - `lake`: `contrato()` e mensagens de erro de conversão com todas as linhas do erro do motor (coluna, contagem e exemplos), em vez de só a primeira.
 
 ### Alterado

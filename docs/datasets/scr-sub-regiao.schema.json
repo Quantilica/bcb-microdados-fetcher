@@ -40,7 +40,7 @@
     {
       "nome": "quantidade_operacoes",
       "tipos": [
-        "int32"
+        "int64"
       ]
     },
     {
