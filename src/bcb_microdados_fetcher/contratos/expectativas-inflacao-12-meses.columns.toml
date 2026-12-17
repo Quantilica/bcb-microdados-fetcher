@@ -25,7 +25,7 @@ tipo = "date"
 formato = "ymd"
 obrigatoria = true
 chave_cruzamento = true
-descricao = "Dia em que a estatística das expectativas foi calculada (dia útil). Coincide com a partição ano."
+descricao = "Dia útil em que a estatística das expectativas foi calculada (campo Data da fonte). Coincide com a partição ano."
 
 [[coluna]]
 nome = "suavizada"
@@ -35,7 +35,7 @@ verdadeiro = ["S"]
 falso = ["N"]
 obrigatoria = true
 chave_cruzamento = true
-descricao = "Verdadeiro quando a estatística é a da série suavizada (S), falso quando é a da série não suavizada (N)."
+descricao = "Se a estatística é a da série suavizada, segundo a fonte (que não detalha o método): S (verdadeiro) ou N (falso)."
 
 [[coluna]]
 nome = "media"

@@ -25,7 +25,7 @@ tipo = "date"
 formato = "ymd"
 obrigatoria = true
 chave_cruzamento = true
-descricao = "Dia em que a estatística das expectativas foi calculada (dia útil). Coincide com a partição ano."
+descricao = "Dia útil em que a estatística das expectativas foi calculada (campo Data da fonte). Coincide com a partição ano."
 
 [[coluna]]
 nome = "reuniao"
