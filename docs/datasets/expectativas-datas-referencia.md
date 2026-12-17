@@ -65,15 +65,17 @@ Tabela de apoio do Focus: para cada indicador e período (mês de referência ou
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `indicador` | `Indicador` | texto | Indicador do ranking | `IGP-M`, `IPCA`, `Selic`... | todo |
-| `periodo` | `periodo` | texto | Mês de referência ou reunião (Selic) | `MM/AAAA` ou `R<n>/<ano>` | todo |
-| `data_referencia1` | `DataReferencia1` | data | Primeira data de referência para os rankings Top 5 do período | AAAA-MM-DD | todo |
-| `data_referencia2` | `DataReferencia2` | data | Segunda data de referência para os rankings Top 5 do período | AAAA-MM-DD | todo |
+| `indicador` | `Indicador` | texto | Indicador macroeconômico pesquisado, como a fonte publica. | — | — |
+| `periodo` | `periodo` | texto | Período de referência no texto da fonte (por exemplo 11/2001, mês e ano). | — | — |
+| `data_referencia_1` | `DataReferencia1` | data | Primeira data de referência do período, como a fonte publica. | — | — |
+| `data_referencia_2` | `DataReferencia2` | data | Segunda data de referência do período, como a fonte publica. | — | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/expectativas-datas-referencia`, sem partição (dimensão): um Parquet só, regravado quando o bruto muda.
-- Nomes em `snake_case` (`DataReferencia1` vira `data_referencia1`); as duas datas viram data; o resto fica texto. Nenhuma coluna é descartada (conferido em 2026-12-09: 1.191 linhas no bruto e no lake).
+- O Parquet é tipado pelo contrato de colunas `contratos/expectativas-datas-referencia.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- `data_referencia_1` e `data_referencia_2` são datas; `indicador` e `periodo` ficam texto. Nenhuma coluna é descartada (conferido em 2026-12-09: 1.191 linhas no bruto e no lake).
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `data_referencia1` → `data_referencia_1`, `data_referencia2` → `data_referencia_2`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 

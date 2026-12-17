@@ -12,17 +12,17 @@ dataset:
   unidade: carteira de um recorte (sub-região, tipo de cliente, modalidade e classe de risco) em um mês
   granularidade: {espacial: sub-região (dois primeiros dígitos do CEP de residência do cliente), temporal: mês}
   formato_bruto: JSON da API OData Olinda (scr_sub_regiao, função scr_sub_regiao), um arquivo por mês
-  lake: {estado: convertido, particoes: [ano, mes], chave: [ano, mes, estado, sub_regiao, cliente, modalidade, risco], colunas: 14}
+  lake: {estado: convertido, particoes: [ano, mes], chave: [ano, mes, sigla_uf, codigo_sub_regiao, tipo_cliente, modalidade, risco], colunas: 14}
   unidades_de_medida:
-    operacoes: operações
-    carteira: R$ mil
-    a_vencer_ate_90_dias: R$ mil
-    a_vencer_de_91_a_360_dias: R$ mil
-    a_vencer_de_361_a_1080_dias: R$ mil
-    a_vencer_de_1081_a_1800_dias: R$ mil
-    a_vencer_de_1801_a_5400_dias: R$ mil
-    a_vencer_acima_de_5400_dias: R$ mil
-    vencido_acima_de_15_dias: R$ mil
+    quantidade_operacoes: operações
+    valor_carteira: R$ mil
+    valor_a_vencer_ate_90_dias: R$ mil
+    valor_a_vencer_de_91_a_360_dias: R$ mil
+    valor_a_vencer_de_361_a_1080_dias: R$ mil
+    valor_a_vencer_de_1081_a_1800_dias: R$ mil
+    valor_a_vencer_de_1801_a_5400_dias: R$ mil
+    valor_a_vencer_acima_de_5400_dias: R$ mil
+    valor_vencido_acima_de_15_dias: R$ mil
   dados_pessoais: nenhum
   eras:
     - {desde: 2016-06, mudanca: "o limite de identificação das operações do SCR cai de R$ 1.000 para R$ 200"}
@@ -55,9 +55,9 @@ Publicação do BCB com a carteira de crédito do Sistema de Informações de Cr
 | Formato bruto | JSON da API OData Olinda (scr_sub_regiao, função scr_sub_regiao), um arquivo por mês |
 | Estado no lake | convertido |
 | Partições | `ano`, `mes` |
-| Chave | `ano`, `mes`, `estado`, `sub_regiao`, `cliente`, `modalidade`, `risco` |
+| Chave | `ano`, `mes`, `sigla_uf`, `codigo_sub_regiao`, `tipo_cliente`, `modalidade`, `risco` |
 | Colunas | 14 |
-| Unidades de medida | `operacoes`: operações; `carteira`: R$ mil; `a_vencer_ate_90_dias`: R$ mil; `a_vencer_de_91_a_360_dias`: R$ mil; `a_vencer_de_361_a_1080_dias`: R$ mil; `a_vencer_de_1081_a_1800_dias`: R$ mil; `a_vencer_de_1801_a_5400_dias`: R$ mil; `a_vencer_acima_de_5400_dias`: R$ mil; `vencido_acima_de_15_dias`: R$ mil |
+| Unidades de medida | `quantidade_operacoes`: operações; `valor_carteira`: R$ mil; `valor_a_vencer_ate_90_dias`: R$ mil; `valor_a_vencer_de_91_a_360_dias`: R$ mil; `valor_a_vencer_de_361_a_1080_dias`: R$ mil; `valor_a_vencer_de_1081_a_1800_dias`: R$ mil; `valor_a_vencer_de_1801_a_5400_dias`: R$ mil; `valor_a_vencer_acima_de_5400_dias`: R$ mil; `valor_vencido_acima_de_15_dias`: R$ mil |
 | Dados pessoais | nenhum |
 | Eras | 2016-06: o limite de identificação das operações do SCR cai de R$ 1.000 para R$ 200; 2025-01: a classe de risco deixa de ser publicada (coluna risco vazia); 2026-01: a classe de risco volta preenchida com N/D |
 | Revisado em | 2026-11-07 |
@@ -81,29 +81,29 @@ As descrições vêm da especificação Swagger do serviço Olinda `scr_sub_regi
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `cliente` | `CLIENTE` | texto | Pessoa física ou jurídica | `PF`, `PJ` | todo |
-| `estado` | `ESTADO` | texto | Unidade da federação | sigla | todo |
-| `sub_regiao` | `SUB_REGIAO` | texto | Os dois primeiros dígitos do CEP de residência do cliente | `00` a `99` | todo |
-| `modalidade` | `MODALIDADE` | texto | Modalidade de crédito | 14 valores, entre eles `Cartão de Crédito`, `Habitacional`, `Veículos`, `Capital de Giro`, `Não Identificado` | todo |
-| `risco` | `RISCO` | texto | Classificação de risco da operação (Resolução nº 2.682/1999) | `AA-C`, `D-H` até 2024-12; vazio em 2025; `N/D` desde 2026-01 | todo |
-| `operacoes` | `OPERACOES` | inteiro | Quantidade total de operações | operações | todo |
-| `carteira` | `CARTEIRA` | decimal(20,2) | Valor da carteira ativa | R$ mil | todo |
-| `a_vencer_ate_90_dias` | `A_VENCER_ATE_90_DIAS` | decimal(20,2) | Créditos a vencer em até 90 dias | R$ mil | todo |
-| `a_vencer_de_91_a_360_dias` | `A_VENCER_DE_91_A_360_DIAS` | decimal(20,2) | Créditos a vencer de 91 a 360 dias | R$ mil | todo |
-| `a_vencer_de_361_a_1080_dias` | `A_VENCER_DE_361_A_1080_DIAS` | decimal(20,2) | Créditos a vencer de 361 a 1.080 dias | R$ mil | todo |
-| `a_vencer_de_1081_a_1800_dias` | `A_VENCER_DE_1081_A_1800_DIAS` | decimal(20,2) | Créditos a vencer de 1.081 a 1.800 dias | R$ mil | todo |
-| `a_vencer_de_1801_a_5400_dias` | `A_VENCER_DE_1801_A_5400_DIAS` | decimal(20,2) | Créditos a vencer de 1.801 a 5.400 dias | R$ mil | todo |
-| `a_vencer_acima_de_5400_dias` | `A_VENCER_ACIMA_DE_5400_DIAS` | decimal(20,2) | Créditos a vencer acima de 5.400 dias | R$ mil | todo |
-| `vencido_acima_de_15_dias` | `VENCIDO_ACIMA_DE_15_DIAS` | decimal(20,2) | Créditos vencidos há mais de 15 dias | R$ mil | todo |
-| `ano` | `DATA_BASE` (ano) | inteiro | Ano da data-base | — | todo |
-| `mes` | `DATA_BASE` (mês) | inteiro | Mês da data-base | 1 a 12 | todo |
+| `tipo_cliente` | `CLIENTE` | texto | Tipo de cliente: PF (pessoa física) ou PJ (pessoa jurídica). | — | — |
+| `sigla_uf` | `ESTADO` | texto | Sigla da UF da sub-região. | — | — |
+| `codigo_sub_regiao` | `SUB_REGIAO` | texto | Sub-região: os dois primeiros dígitos do CEP de residência do cliente (00 a 99), como texto com zero à esquerda. | — | — |
+| `modalidade` | `MODALIDADE` | texto | Modalidade da operação de crédito, por extenso. | — | — |
+| `risco` | `RISCO` | texto | Classificação de risco da operação (Resolução nº 2.682/1999): AA-C ou D-H até 2024-12; nula nos meses de 2025, em que a fonte não a traz; N/D desde 2026-01. O N/D é o texto da fonte e se mantém. | — | — |
+| `quantidade_operacoes` | `OPERACOES` | inteiro | Número de operações do recorte. | operações | — |
+| `valor_carteira` | `CARTEIRA` | decimal | Valor da carteira ativa do recorte. | R$ mil | — |
+| `valor_a_vencer_ate_90_dias` | `A_VENCER_ATE_90_DIAS` | decimal | Valor dos créditos a vencer em até 90 dias. | R$ mil | — |
+| `valor_a_vencer_de_91_a_360_dias` | `A_VENCER_DE_91_A_360_DIAS` | decimal | Valor dos créditos a vencer de 91 a 360 dias. | R$ mil | — |
+| `valor_a_vencer_de_361_a_1080_dias` | `A_VENCER_DE_361_A_1080_DIAS` | decimal | Valor dos créditos a vencer de 361 a 1.080 dias. | R$ mil | — |
+| `valor_a_vencer_de_1081_a_1800_dias` | `A_VENCER_DE_1081_A_1800_DIAS` | decimal | Valor dos créditos a vencer de 1.081 a 1.800 dias. | R$ mil | — |
+| `valor_a_vencer_de_1801_a_5400_dias` | `A_VENCER_DE_1801_A_5400_DIAS` | decimal | Valor dos créditos a vencer de 1.801 a 5.400 dias. | R$ mil | — |
+| `valor_a_vencer_acima_de_5400_dias` | `A_VENCER_ACIMA_DE_5400_DIAS` | decimal | Valor dos créditos a vencer acima de 5.400 dias. | R$ mil | — |
+| `valor_vencido_acima_de_15_dias` | `VENCIDO_ACIMA_DE_15_DIAS` | decimal | Valor dos créditos vencidos há mais de 15 dias (não é a medida de inadimplência do scr, que usa 90 dias). | R$ mil | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/scr-sub-regiao`, particionado por `ano` e `mes`; um Parquet por mês.
+- O Parquet é tipado pelo contrato de colunas `contratos/scr-sub-regiao.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
 - `DATA_BASE` vira as partições `ano` e `mes` e sai das colunas; o arquivo precisa ter um único mês.
-- `SUB_REGIAO` vira texto (preserva o zero à esquerda); valores viram decimal com 2 casas; `OPERACOES`, inteiro.
-- Nos meses de 2025, em que a fonte não traz classe de risco, a coluna `risco` é toda nula e o Parquet desses meses a grava com tipo nulo; leitores que unem os arquivos precisam aceitar texto e nulo na mesma coluna.
+- `codigo_sub_regiao` é texto (preserva o zero à esquerda); valores (`valor_*`, em R$ mil) são decimais exatos de 20 dígitos e 2 casas; `quantidade_operacoes` é inteiro de 32 bits.
+- Nos meses de 2025, em que a fonte não traz classe de risco, a coluna `risco` é toda nula; o Parquet a grava como texto (o tipo do contrato), nunca como tipo nulo. Desde 2026-01 a fonte traz o texto `N/D`, que se mantém.
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `cliente` → `tipo_cliente`, `estado` → `sigla_uf`, `sub_regiao` → `codigo_sub_regiao`, `operacoes` → `quantidade_operacoes`, `carteira` → `valor_carteira`, `a_vencer_ate_90_dias` → `valor_a_vencer_ate_90_dias`, `a_vencer_de_91_a_360_dias` → `valor_a_vencer_de_91_a_360_dias`, `a_vencer_de_361_a_1080_dias` → `valor_a_vencer_de_361_a_1080_dias`, `a_vencer_de_1081_a_1800_dias` → `valor_a_vencer_de_1081_a_1800_dias`, `a_vencer_de_1801_a_5400_dias` → `valor_a_vencer_de_1801_a_5400_dias`, `a_vencer_acima_de_5400_dias` → `valor_a_vencer_acima_de_5400_dias`, `vencido_acima_de_15_dias` → `valor_vencido_acima_de_15_dias`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
@@ -126,11 +126,11 @@ sub = pl.scan_parquet(
 )
 pf = (
     sub.filter(
-        (pl.col("ano") == 2026) & (pl.col("mes") == 6) & (pl.col("cliente") == "PF")
+        (pl.col("ano") == 2026) & (pl.col("mes") == 6) & (pl.col("tipo_cliente") == "PF")
     )
-    .group_by("sub_regiao")
+    .group_by("codigo_sub_regiao")
     .agg(
-        (pl.col("carteira").cast(pl.Float64).sum() / 1e6).alias("carteira_bi")
+        (pl.col("valor_carteira").cast(pl.Float64).sum() / 1e6).alias("carteira_bi")
     )  # R$ mil -> R$ bi
     .sort("carteira_bi", descending=True)
     .collect()

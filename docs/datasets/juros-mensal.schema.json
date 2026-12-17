@@ -1,21 +1,21 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "juros-mensal",
-  "gerado_em": "2026-12-09T08:31:16+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "ano"
   ],
   "colunas": [
     {
-      "nome": "mes",
+      "nome": "data_mes",
       "tipos": [
-        "large_string"
+        "date32[day]"
       ],
       "periodo_inicio": "2012",
       "periodo_fim": "2026"
     },
     {
-      "nome": "modalidade",
+      "nome": "nome_modalidade",
       "tipos": [
         "large_string"
       ],
@@ -25,13 +25,13 @@
     {
       "nome": "posicao",
       "tipos": [
-        "int64"
+        "int32"
       ],
       "periodo_inicio": "2012",
       "periodo_fim": "2026"
     },
     {
-      "nome": "instituicao_financeira",
+      "nome": "nome_instituicao_financeira",
       "tipos": [
         "large_string"
       ],
@@ -39,7 +39,7 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "taxa_juros_ao_mes",
+      "nome": "percentual_juros_ao_mes",
       "tipos": [
         "double"
       ],
@@ -47,7 +47,7 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "taxa_juros_ao_ano",
+      "nome": "percentual_juros_ao_ano",
       "tipos": [
         "double"
       ],
@@ -55,7 +55,7 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "cnpj8",
+      "nome": "cnpj_basico",
       "tipos": [
         "large_string"
       ],
@@ -63,9 +63,9 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "ano_mes",
+      "nome": "competencia",
       "tipos": [
-        "large_string"
+        "date32[day]"
       ],
       "periodo_inicio": "2012",
       "periodo_fim": "2026"

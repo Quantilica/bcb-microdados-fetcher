@@ -12,20 +12,20 @@ dataset:
   unidade: um município em um mês
   granularidade: {espacial: município, temporal: mês}
   formato_bruto: JSON da API OData Olinda (Pix_DadosAbertos, função TransacoesPixPorMunicipio), um arquivo por mês
-  lake: {estado: convertido, particoes: [ano, mes], chave: [ano, mes, codigo_ibge], colunas: 18}
+  lake: {estado: convertido, particoes: [ano, mes], chave: [ano, mes, codigo_municipio_ibge], colunas: 18}
   unidades_de_medida:
-    vl_pagador_pf: R$
-    vl_pagador_pj: R$
-    vl_recebedor_pf: R$
-    vl_recebedor_pj: R$
-    qt_pagador_pf: transações
-    qt_pagador_pj: transações
-    qt_recebedor_pf: transações
-    qt_recebedor_pj: transações
-    qt_pes_pagador_pf: pessoas
-    qt_pes_pagador_pj: pessoas
-    qt_pes_recebedor_pf: pessoas
-    qt_pes_recebedor_pj: pessoas
+    valor_pagador_pf: R$
+    valor_pagador_pj: R$
+    valor_recebedor_pf: R$
+    valor_recebedor_pj: R$
+    quantidade_pagador_pf: transações
+    quantidade_pagador_pj: transações
+    quantidade_recebedor_pf: transações
+    quantidade_recebedor_pj: transações
+    quantidade_pessoas_pagador_pf: pessoas
+    quantidade_pessoas_pagador_pj: pessoas
+    quantidade_pessoas_recebedor_pf: pessoas
+    quantidade_pessoas_recebedor_pj: pessoas
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-11-07
@@ -55,9 +55,9 @@ Estatística do BCB sobre as transações Pix liquidadas, consolidadas por munic
 | Formato bruto | JSON da API OData Olinda (Pix_DadosAbertos, função TransacoesPixPorMunicipio), um arquivo por mês |
 | Estado no lake | convertido |
 | Partições | `ano`, `mes` |
-| Chave | `ano`, `mes`, `codigo_ibge` |
+| Chave | `ano`, `mes`, `codigo_municipio_ibge` |
 | Colunas | 18 |
-| Unidades de medida | `vl_pagador_pf`: R$; `vl_pagador_pj`: R$; `vl_recebedor_pf`: R$; `vl_recebedor_pj`: R$; `qt_pagador_pf`: transações; `qt_pagador_pj`: transações; `qt_recebedor_pf`: transações; `qt_recebedor_pj`: transações; `qt_pes_pagador_pf`: pessoas; `qt_pes_pagador_pj`: pessoas; `qt_pes_recebedor_pf`: pessoas; `qt_pes_recebedor_pj`: pessoas |
+| Unidades de medida | `valor_pagador_pf`: R$; `valor_pagador_pj`: R$; `valor_recebedor_pf`: R$; `valor_recebedor_pj`: R$; `quantidade_pagador_pf`: transações; `quantidade_pagador_pj`: transações; `quantidade_recebedor_pf`: transações; `quantidade_recebedor_pj`: transações; `quantidade_pessoas_pagador_pf`: pessoas; `quantidade_pessoas_pagador_pj`: pessoas; `quantidade_pessoas_recebedor_pf`: pessoas; `quantidade_pessoas_recebedor_pj`: pessoas |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-11-07 |
@@ -81,34 +81,34 @@ As descrições vêm da especificação Swagger do serviço Olinda `Pix_DadosAbe
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `codigo_ibge` | `Municipio_Ibge` | texto | Código IBGE do município; nulo na linha `N/D` | 7 dígitos | todo |
-| `municipio` | `Municipio` | texto | Nome do município | — | todo |
-| `uf_ibge` | `Estado_Ibge` | texto | Código IBGE do estado | 2 dígitos | todo |
-| `estado` | `Estado` | texto | Nome do estado | — | todo |
-| `sigla_regiao` | `Sigla_Regiao` | texto | Sigla da região | `NO`, `NE`, `SE`, `SU`, `CO` | todo |
-| `regiao` | `Regiao` | texto | Região do país | `NORTE`, `NORDESTE`, `SUDESTE`, `SUL`, `CENTRO-OESTE`, `Nao informado` | todo |
-| `vl_pagador_pf` | `VL_PagadorPF` | decimal(20,2) | Volume financeiro das transações cujo pagador é pessoa física | R$ | todo |
-| `qt_pagador_pf` | `QT_PagadorPF` | inteiro | Quantidade de transações cujo pagador é pessoa física | transações | todo |
-| `vl_pagador_pj` | `VL_PagadorPJ` | decimal(20,2) | Volume financeiro das transações cujo pagador é pessoa jurídica | R$ | todo |
-| `qt_pagador_pj` | `QT_PagadorPJ` | inteiro | Quantidade de transações cujo pagador é pessoa jurídica | transações | todo |
-| `vl_recebedor_pf` | `VL_RecebedorPF` | decimal(20,2) | Volume financeiro das transações cujo recebedor é pessoa física | R$ | todo |
-| `qt_recebedor_pf` | `QT_RecebedorPF` | inteiro | Quantidade de transações cujo recebedor é pessoa física | transações | todo |
-| `vl_recebedor_pj` | `VL_RecebedorPJ` | decimal(20,2) | Volume financeiro das transações cujo recebedor é pessoa jurídica | R$ | todo |
-| `qt_recebedor_pj` | `QT_RecebedorPJ` | inteiro | Quantidade de transações cujo recebedor é pessoa jurídica | transações | todo |
-| `qt_pes_pagador_pf` | `QT_PES_PagadorPF` | inteiro | Quantidade de pagadores pessoas físicas | pessoas | todo |
-| `qt_pes_pagador_pj` | `QT_PES_PagadorPJ` | inteiro | Quantidade de pagadores pessoas jurídicas | pessoas | todo |
-| `qt_pes_recebedor_pf` | `QT_PES_RecebedorPF` | inteiro | Quantidade de recebedores pessoas físicas | pessoas | todo |
-| `qt_pes_recebedor_pj` | `QT_PES_RecebedorPJ` | inteiro | Quantidade de recebedores pessoas jurídicas | pessoas | todo |
-| `ano` | `AnoMes` (ano) | inteiro | Ano da data-base | — | todo |
-| `mes` | `AnoMes` (mês) | inteiro | Mês da data-base | 1 a 12 | todo |
+| `codigo_municipio_ibge` | `Municipio_Ibge` | texto | Código do município no IBGE (7 dígitos). Nulo nas linhas que a fonte não atribui a um município. | — | — |
+| `nome_municipio` | `Municipio` | texto | Nome do município, como a fonte publica (maiúsculas). | — | — |
+| `codigo_uf` | `Estado_Ibge` | texto | Código da UF no IBGE (2 dígitos). Nulo nas linhas que a fonte não atribui a um município. | — | — |
+| `nome_uf` | `Estado` | texto | Nome da UF, como a fonte publica (maiúsculas). | — | — |
+| `sigla_regiao` | `Sigla_Regiao` | texto | Sigla da região do país: NO, NE, SE, SU ou CO, como a fonte publica (a Norte é NO, a Sul é SU). Nula na linha sem município. | — | — |
+| `nome_regiao` | `Regiao` | texto | Nome da região do país, como a fonte publica (maiúsculas). | — | — |
+| `valor_pagador_pf` | `VL_PagadorPF` | decimal | Volume financeiro das transações do mês cujo pagador é pessoa física. | R$ | — |
+| `quantidade_pagador_pf` | `QT_PagadorPF` | inteiro | Número de transações do mês em que o pagador é pessoa física. | transações | — |
+| `valor_pagador_pj` | `VL_PagadorPJ` | decimal | Valor das transações do mês em que o pagador é pessoa jurídica. | R$ | — |
+| `quantidade_pagador_pj` | `QT_PagadorPJ` | inteiro | Número de transações do mês em que o pagador é pessoa jurídica. | transações | — |
+| `valor_recebedor_pf` | `VL_RecebedorPF` | decimal | Valor das transações do mês em que o recebedor é pessoa física. | R$ | — |
+| `quantidade_recebedor_pf` | `QT_RecebedorPF` | inteiro | Número de transações do mês em que o recebedor é pessoa física. | transações | — |
+| `valor_recebedor_pj` | `VL_RecebedorPJ` | decimal | Valor das transações do mês em que o recebedor é pessoa jurídica. | R$ | — |
+| `quantidade_recebedor_pj` | `QT_RecebedorPJ` | inteiro | Número de transações do mês em que o recebedor é pessoa jurídica. | transações | — |
+| `quantidade_pessoas_pagador_pf` | `QT_PES_PagadorPF` | inteiro | Quantidade de pagadores pessoas físicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas. | pessoas | — |
+| `quantidade_pessoas_pagador_pj` | `QT_PES_PagadorPJ` | inteiro | Quantidade de pagadores pessoas jurídicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas. | pessoas | — |
+| `quantidade_pessoas_recebedor_pf` | `QT_PES_RecebedorPF` | inteiro | Quantidade de recebedores pessoas físicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas. | pessoas | — |
+| `quantidade_pessoas_recebedor_pj` | `QT_PES_RecebedorPJ` | inteiro | Quantidade de recebedores pessoas jurídicas no mês. A especificação do serviço não diz se a contagem é de pessoas distintas. | pessoas | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/pix-municipio-transacoes`, particionado por `ano` e `mes`; um Parquet por mês.
+- O Parquet é tipado pelo contrato de colunas `contratos/pix-municipio-transacoes.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
 - `AnoMes` vira as partições `ano` e `mes` e sai das colunas; o arquivo precisa ter um único mês.
-- Códigos de município e de estado viram texto com zeros à esquerda (7 e 2 dígitos).
-- Valores (`VL_*`) viram decimal com 2 casas; quantidades (`QT_*`), inteiro.
-- Nomes de coluna em minúsculas, com `PF`/`PJ` separados por sublinhado (`VL_PagadorPF` vira `vl_pagador_pf`).
+- Códigos de município e de estado (números no JSON) viram texto com zeros à esquerda (7 e 2 dígitos).
+- Valores (`valor_*`) são decimais exatos de 20 dígitos e 2 casas (`decimal(20,2)`; um valor do JSON com mais de 2 casas faz o mês falhar); transações (`quantidade_pagador_*`, `quantidade_recebedor_*`) são inteiros de 64 bits; pessoas (`quantidade_pessoas_*`), de 32 bits.
+- Os nomes seguem o contrato, com `PF`/`PJ` no fim (`VL_PagadorPF` vira `valor_pagador_pf`).
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `codigo_ibge` → `codigo_municipio_ibge`, `municipio` → `nome_municipio`, `uf_ibge` → `codigo_uf`, `estado` → `nome_uf`, `regiao` → `nome_regiao`, `vl_pagador_pf` → `valor_pagador_pf`, `vl_pagador_pj` → `valor_pagador_pj`, `vl_recebedor_pf` → `valor_recebedor_pf`, `vl_recebedor_pj` → `valor_recebedor_pj`, `qt_pagador_pf` → `quantidade_pagador_pf`, `qt_pagador_pj` → `quantidade_pagador_pj`, `qt_recebedor_pf` → `quantidade_recebedor_pf`, `qt_recebedor_pj` → `quantidade_recebedor_pj`, `qt_pes_pagador_pf` → `quantidade_pessoas_pagador_pf`, `qt_pes_pagador_pj` → `quantidade_pessoas_pagador_pj`, `qt_pes_recebedor_pf` → `quantidade_pessoas_recebedor_pf`, `qt_pes_recebedor_pj` → `quantidade_pessoas_recebedor_pj`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
@@ -116,7 +116,7 @@ As descrições vêm da especificação Swagger do serviço Olinda `Pix_DadosAbe
 - **Pagador e recebedor são duas perspectivas das mesmas transações**, segundo a descrição oficial. Não some os dois lados como se fossem transações diferentes; para um total, use um lado só.
 - **De quem é o município.** A fonte diz apenas que os dados são por município, "considerando a perspectiva do pagador e do recebedor"; ela não detalha, campo a campo, como o município é atribuído.
 - **Quantidade de pessoas não se soma entre municípios ou meses.** A especificação não diz se `qt_pes_*` conta pessoas distintas; uma mesma pessoa pode aparecer em mais de um mês.
-- **Linha `N/D`.** Em cada mês há uma linha sem código de município (`municipio = N/D`, `regiao = Nao informado`). Filtre `codigo_ibge` não nulo para análises municipais, ou mantenha-a para totais.
+- **Linha `N/D`.** Em cada mês há uma linha sem código de município (`nome_municipio = N/D`, `nome_regiao = Nao informado`). Filtre `codigo_municipio_ibge` não nulo para análises municipais, ou mantenha-a para totais.
 
 ## Exemplos
 
@@ -135,11 +135,11 @@ ultimo = (
     pix.select(mes.filter(mes < hoje.year * 100 + hoje.month).max()).collect().item()
 )
 por_uf = (
-    pix.filter((mes == ultimo) & pl.col("codigo_ibge").is_not_null())
-    .group_by("estado")
+    pix.filter((mes == ultimo) & pl.col("codigo_municipio_ibge").is_not_null())
+    .group_by("nome_uf")
     .agg(
-        (pl.col("qt_pagador_pf") + pl.col("qt_pagador_pj")).sum().alias("transacoes"),
-        (pl.col("vl_pagador_pf") + pl.col("vl_pagador_pj")).sum().alias("valor"),
+        (pl.col("quantidade_pagador_pf") + pl.col("quantidade_pagador_pj")).sum().alias("transacoes"),
+        (pl.col("valor_pagador_pf") + pl.col("valor_pagador_pj")).sum().alias("valor"),
     )
     .sort("transacoes", descending=True)
     .collect()

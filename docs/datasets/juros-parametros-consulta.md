@@ -64,16 +64,18 @@ Lista das combinações de segmento (pessoa física ou jurídica) e modalidade d
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `codigo_segmento` | `codigoSegmento` | texto | Código do segmento | `1` pessoa física, `2` pessoa jurídica | todo |
-| `segmento` | `segmento` | texto | Indica se o crédito foi concedido a pessoa física ou jurídica | `Pessoa Física`, `Pessoa Jurídica` | todo |
-| `codigo_modalidade` | `codigoModalidade` | texto | Código da modalidade de crédito | por exemplo `204101` | todo |
-| `modalidade` | `modalidade` | texto | Modalidade do crédito concedido | — | todo |
-| `tipo_modalidade` | `tipoModalidade` | texto | Se a modalidade é diária ou mensal | `D` diária, `M` mensal | todo |
+| `codigo_segmento` | `codigoSegmento` | texto | Código do segmento de clientes (por exemplo 1 para pessoa física e 2 para pessoa jurídica), como a fonte publica. | — | — |
+| `nome_segmento` | `Segmento` / `segmento` | texto | Nome do segmento de clientes (Pessoa Física, Pessoa Jurídica). | — | — |
+| `codigo_modalidade` | `codigoModalidade` | texto | Código da modalidade de crédito, como a fonte publica (texto numérico). | — | — |
+| `nome_modalidade` | `Modalidade` / `modalidade` | texto | Nome da modalidade de crédito, incluindo o indexador (por exemplo Financiamento imobiliário com taxas de mercado - Prefixado). | — | — |
+| `tipo_modalidade` | `tipoModalidade` | texto | Periodicidade da modalidade na consulta: D (taxas diárias, por semana de coleta) ou M (taxas mensais), como a fonte publica. | — | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/juros-parametros-consulta`, sem partição (dimensão): um Parquet só, regravado quando o bruto muda.
-- Nenhuma coluna é descartada nem alterada, além do nome em `snake_case`; todas ficam texto (os códigos são texto).
+- O Parquet é tipado pelo contrato de colunas `contratos/juros-parametros-consulta.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- Nenhuma coluna é descartada; todas ficam texto (os códigos são texto).
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `segmento` → `nome_segmento`, `modalidade` → `nome_modalidade`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 

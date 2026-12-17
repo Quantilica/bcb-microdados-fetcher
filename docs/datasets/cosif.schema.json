@@ -1,7 +1,7 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "cosif",
-  "gerado_em": "2026-11-07T21:19:12+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "segmento",
     "ano",
@@ -9,25 +9,25 @@
   ],
   "colunas": [
     {
-      "nome": "data_base",
+      "nome": "competencia",
       "tipos": [
-        "int64"
+        "date32[day]"
       ]
     },
     {
-      "nome": "documento",
-      "tipos": [
-        "int64"
-      ]
-    },
-    {
-      "nome": "cnpj",
+      "nome": "codigo_documento",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "agencia",
+      "nome": "cnpj_basico",
+      "tipos": [
+        "large_string"
+      ]
+    },
+    {
+      "nome": "codigo_agencia",
       "tipos": [
         "large_string"
       ]
@@ -39,13 +39,13 @@
       ]
     },
     {
-      "nome": "cod_congl",
+      "nome": "codigo_conglomerado",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "nome_congl",
+      "nome": "nome_conglomerado",
       "tipos": [
         "large_string"
       ]
@@ -57,7 +57,13 @@
       ]
     },
     {
-      "nome": "conta",
+      "nome": "atributo",
+      "tipos": [
+        "large_string"
+      ]
+    },
+    {
+      "nome": "codigo_conta",
       "tipos": [
         "large_string"
       ]
@@ -69,45 +75,33 @@
       ]
     },
     {
-      "nome": "saldo",
+      "nome": "valor_saldo",
       "tipos": [
-        "double"
+        "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "moeda",
+      "nome": "valor_realizavel_ate_3_meses",
+      "tipos": [
+        "decimal128(20, 2)"
+      ]
+    },
+    {
+      "nome": "valor_realizavel_apos_3_meses",
+      "tipos": [
+        "decimal128(20, 2)"
+      ]
+    },
+    {
+      "nome": "simbolo_moeda",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "plano",
+      "nome": "plano_contas",
       "tipos": [
         "large_string"
-      ]
-    },
-    {
-      "nome": "atributo",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "realizavel_ate_3m",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "realizavel_apos_3m",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "_origem",
-      "tipos": [
-        "string"
       ]
     }
   ],

@@ -12,14 +12,14 @@ dataset:
   unidade: uma estatística da inflação do 13º ao 24º mês de um indicador, calculada em uma data, suavizada ou não, com uma base de cálculo
   granularidade: {espacial: Brasil, temporal: dia útil de cálculo}
   formato_bruto: JSON da API OData Olinda (Expectativas v1, conjunto de entidades ExpectativasMercadoInflacao24Meses), um arquivo por ano da data de cálculo
-  lake: {estado: convertido, particoes: [ano], chave: [ano, data, indicador, suavizada, base_calculo], colunas: 10}
+  lake: {estado: convertido, particoes: [ano], chave: [ano, data_expectativa, indicador, suavizada, codigo_base_calculo], colunas: 10}
   unidades_de_medida:
     media: varia com o indicador (ver Cuidados de uso)
     mediana: varia com o indicador (ver Cuidados de uso)
     desvio_padrao: varia com o indicador (ver Cuidados de uso)
     minimo: varia com o indicador (ver Cuidados de uso)
     maximo: varia com o indicador (ver Cuidados de uso)
-    numero_respondentes: instituições
+    quantidade_respondentes: instituições
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-12-09
@@ -49,9 +49,9 @@ Estatísticas diárias das expectativas das instituições para a inflação acu
 | Formato bruto | JSON da API OData Olinda (Expectativas v1, conjunto de entidades ExpectativasMercadoInflacao24Meses), um arquivo por ano da data de cálculo |
 | Estado no lake | convertido |
 | Partições | `ano` |
-| Chave | `ano`, `data`, `indicador`, `suavizada`, `base_calculo` |
+| Chave | `ano`, `data_expectativa`, `indicador`, `suavizada`, `codigo_base_calculo` |
 | Colunas | 10 |
-| Unidades de medida | `media`: varia com o indicador (ver Cuidados de uso); `mediana`: varia com o indicador (ver Cuidados de uso); `desvio_padrao`: varia com o indicador (ver Cuidados de uso); `minimo`: varia com o indicador (ver Cuidados de uso); `maximo`: varia com o indicador (ver Cuidados de uso); `numero_respondentes`: instituições |
+| Unidades de medida | `media`: varia com o indicador (ver Cuidados de uso); `mediana`: varia com o indicador (ver Cuidados de uso); `desvio_padrao`: varia com o indicador (ver Cuidados de uso); `minimo`: varia com o indicador (ver Cuidados de uso); `maximo`: varia com o indicador (ver Cuidados de uso); `quantidade_respondentes`: instituições |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-12-09 |
@@ -76,31 +76,31 @@ As descrições vêm da especificação Swagger do serviço Olinda `Expectativas
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `indicador` | `Indicador` | texto | Indicador macroeconômico projetado | `IPCA` e suas aberturas (`IPCA Administrados`, `IPCA Alimentação no domicílio`, `IPCA Bens industrializados`, `IPCA Livres`, `IPCA Serviços`) | todo |
-| `data` | `Data` | data | Data do cálculo da estatística (dia útil) | AAAA-MM-DD | todo |
-| `suavizada` | `Suavizada` | texto | Se a estatística é suavizada, segundo a fonte (que não detalha o método) | `S` (sim), `N` (não) | todo |
-| `media` | `Media` | decimal | Média das expectativas das instituições credenciadas | varia com o indicador | todo |
-| `mediana` | `Mediana` | decimal | Mediana das expectativas | varia com o indicador | todo |
-| `desvio_padrao` | `DesvioPadrao` | decimal | Desvio padrão das expectativas | varia com o indicador | todo |
-| `minimo` | `Minimo` | decimal | Menor expectativa informada | varia com o indicador | todo |
-| `maximo` | `Maximo` | decimal | Maior expectativa informada | varia com o indicador | todo |
-| `numero_respondentes` | `numeroRespondentes` | inteiro | Número de instituições credenciadas que informaram expectativa | instituições | todo |
-| `base_calculo` | `baseCalculo` | inteiro | Prazo de validade das expectativas usadas no cálculo | `0`: expectativas dos últimos 30 dias; `1`: dos últimos 4 dias úteis | todo (o valor 1 só desde 2014-01-02) |
-| `ano` | `Data` (ano) | inteiro | Ano da data de cálculo | — | todo |
+| `indicador` | `Indicador` | texto | Indicador macroeconômico pesquisado (IPCA, PIB Total, Câmbio, Selic e outros), como a fonte publica. | — | 2021 a 2026 |
+| `data_expectativa` | `Data` | data | Dia útil em que a estatística das expectativas foi calculada (campo Data da fonte). Coincide com a partição ano. | — | 2021 a 2026 |
+| `suavizada` | `Suavizada` | lógico | Se a estatística é a da série suavizada, segundo a fonte (que não detalha o método): S (verdadeiro) ou N (falso). | — | 2021 a 2026 |
+| `media` | `Media` | número | Média das expectativas das instituições credenciadas. A unidade depende do indicador. | — | 2021 a 2026 |
+| `mediana` | `Mediana` | número | Mediana das expectativas. A unidade depende do indicador. | — | 2021 a 2026 |
+| `desvio_padrao` | `DesvioPadrao` | número | Desvio padrão das expectativas. A unidade depende do indicador. | — | 2021 a 2026 |
+| `minimo` | `Minimo` | número | Menor expectativa informada. A unidade depende do indicador. | — | 2021 a 2026 |
+| `maximo` | `Maximo` | número | Maior expectativa informada. A unidade depende do indicador. | — | 2021 a 2026 |
+| `quantidade_respondentes` | `numeroRespondentes` | inteiro | Número de instituições credenciadas que informaram expectativa. Nulo antes de 2014-01-02, quando a fonte passou a informá-lo. | instituições | 2021 a 2026 |
+| `codigo_base_calculo` | `baseCalculo` | texto | Prazo de validade das expectativas usadas no cálculo, como código: 0 são as expectativas dos últimos 30 dias e 1, as dos últimos 4 dias úteis (o valor 1 só existe desde 2014-01-02). Faz parte da chave: sem escolher a base, as linhas contam em dobro. | — | 2021 a 2026 |
 
 ## No lake
 
 - Dataset `bcb-microdados/expectativas-inflacao-24-meses`, particionado por `ano` (o ano de `Data`); um Parquet por ano do bruto.
-- Nenhuma coluna da fonte é descartada nem alterada. Os nomes viram `snake_case` (`baseCalculo` vira `base_calculo`, `numeroRespondentes`, `numero_respondentes`).
-- `data` vira data; `media`, `mediana`, `desvio_padrao`, `minimo` e `maximo` viram ponto flutuante de 64 bits; `numero_respondentes` e `base_calculo`, inteiro de 64 bits; o resto, texto (`data_referencia` fica texto, `11/2028` não é data).
-- O ano da partição vem do nome do arquivo e tem de ser o de todas as linhas; um arquivo com linha de outro ano é erro do arquivo, não é gravado.
-- Fidelidade: o lake tem as mesmas linhas e colunas do bruto (conferido em 2026-12-09 com os anos de 2021 e 2026).
+- O Parquet é tipado pelo contrato de colunas `contratos/expectativas-inflacao-24-meses.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- Nenhuma coluna da fonte é descartada. Os nomes seguem o contrato (`Data` vira `data_expectativa`, `baseCalculo`, `codigo_base_calculo`, `numeroRespondentes`, `quantidade_respondentes`); a fonte escreve alguns nomes com maiúscula inicial e outros em minúsculas conforme o conjunto e o ano, e o casamento ignora a caixa.
+- `data_expectativa` é data; `media`, `mediana`, `desvio_padrao`, `minimo` e `maximo` são ponto flutuante de 64 bits; `quantidade_respondentes` é inteiro de 32 bits; `codigo_base_calculo` é texto (`0` ou `1`, um código e não uma contagem); `suavizada` é lógica (`S` verdadeiro, `N` falso); o resto, texto.
+- Os valores `media`, `mediana`, `minimo` e `maximo` chegam como estão: o conversor não filtra nem arredonda.
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `data` → `data_expectativa`, `numero_respondentes` → `quantidade_respondentes`, `base_calculo` → `codigo_base_calculo`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
 - **A unidade depende do indicador.** `media`, `mediana`, `desvio_padrao`, `minimo` e `maximo` estão em unidades que mudam com o indicador (por exemplo, % para inflação, PIB, desocupação e Selic; R$/US$ para o câmbio; US$ bilhões para balança comercial, conta corrente e investimento direto; % do PIB para dívidas e resultados fiscais, segundo o relatório Focus: a API não traz a unidade). Compare só valores do mesmo `indicador` (e, nos anuais, do mesmo `indicador_detalhe`).
-- **`base_calculo` quase duplica as linhas e faz parte da chave.** Desde 2014-01-02 cada estatística sai duas vezes na mesma data, uma com `base_calculo` = 0 (expectativas dos últimos 30 dias) e outra com 1 (dos últimos 4 dias úteis). Somar ou contar as linhas sem escolher a base conta tudo em dobro. Use sempre um filtro explícito de `base_calculo` (conferido em 2026-12-09 nos dados de 5.544 linhas de 2026, 231 datas).
-- **Cada linha é de um dia.** `data` é o dia do cálculo; a janela é sempre a mesma (12 ou 13 a 24 meses à frente do dia).
+- **`codigo_base_calculo` quase duplica as linhas e faz parte da chave.** Desde 2014-01-02 cada estatística sai duas vezes na mesma data, uma com `codigo_base_calculo` = 0 (expectativas dos últimos 30 dias) e outra com 1 (dos últimos 4 dias úteis). Somar ou contar as linhas sem escolher a base conta tudo em dobro. Use sempre um filtro explícito de `codigo_base_calculo` (conferido em 2026-12-09 nos dados de 5.544 linhas de 2026, 231 datas).
+- **Cada linha é de um dia.** `data_expectativa` é o dia do cálculo; a janela é sempre a mesma (12 ou 13 a 24 meses à frente do dia).
 - **Revisões retroativas.** O fetcher rebaixa a cada execução os 14 dias que antecedem a última data guardada e troca essas linhas no bruto, para pegar revisões; a fonte não informa quando revisa (não há `ETag` nem `Last-Modified`), e as revisões antigas fora da janela só entram com uma carga completa (`sync --force`).
 
 ## Exemplos
@@ -114,16 +114,16 @@ df = pl.scan_parquet(
     "lake/bcb-microdados/expectativas-inflacao-24-meses/**/*.parquet",
     hive_partitioning=True,
 )
-ultimo = df.select(pl.col("data").max()).collect().item()
+ultimo = df.select(pl.col("data_expectativa").max()).collect().item()
 serie = (
     df.filter(
         (pl.col("indicador") == "IPCA")
         & (pl.col("suavizada") == "N")
-        & (pl.col("base_calculo") == 1)
-        & (pl.col("data") >= pl.date(ultimo.year, 1, 1))
+        & (pl.col("codigo_base_calculo") == "1")
+        & (pl.col("data_expectativa") >= pl.date(ultimo.year, 1, 1))
     )
-    .select("data", "mediana")
-    .sort("data")
+    .select("data_expectativa", "mediana")
+    .sort("data_expectativa")
     .collect()
 )
 ```

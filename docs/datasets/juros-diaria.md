@@ -12,11 +12,11 @@ dataset:
   unidade: uma instituição financeira em uma modalidade de um segmento em uma janela, com a taxa e a posição no ranking
   granularidade: {espacial: instituição financeira, temporal: janela de 5 dias úteis (ou mês, nas modalidades mensais)}
   formato_bruto: JSON da API OData Olinda (taxaJuros v2, conjunto de entidades ConsultaUnificada), um arquivo por ano do início da janela
-  lake: {estado: convertido, particoes: [ano], chave: [ano, inicio_periodo, fim_periodo, codigo_segmento, codigo_modalidade, posicao], colunas: 11}
+  lake: {estado: convertido, particoes: [ano], chave: [ano, data_inicio_periodo, data_fim_periodo, codigo_segmento, codigo_modalidade, posicao], colunas: 11}
   unidades_de_medida:
     posicao: posição no ranking
-    taxa_juros_ao_mes: "% ao mês"
-    taxa_juros_ao_ano: "% ao ano"
+    percentual_juros_ao_mes: "% ao mês"
+    percentual_juros_ao_ano: "% ao ano"
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-12-09
@@ -46,9 +46,9 @@ Taxas médias de juros por instituição financeira em janelas móveis de 5 dias
 | Formato bruto | JSON da API OData Olinda (taxaJuros v2, conjunto de entidades ConsultaUnificada), um arquivo por ano do início da janela |
 | Estado no lake | convertido |
 | Partições | `ano` |
-| Chave | `ano`, `inicio_periodo`, `fim_periodo`, `codigo_segmento`, `codigo_modalidade`, `posicao` |
+| Chave | `ano`, `data_inicio_periodo`, `data_fim_periodo`, `codigo_segmento`, `codigo_modalidade`, `posicao` |
 | Colunas | 11 |
-| Unidades de medida | `posicao`: posição no ranking; `taxa_juros_ao_mes`: % ao mês; `taxa_juros_ao_ano`: % ao ano |
+| Unidades de medida | `posicao`: posição no ranking; `percentual_juros_ao_mes`: % ao mês; `percentual_juros_ao_ano`: % ao ano |
 | Dados pessoais | nenhum |
 | Eras | nenhuma |
 | Revisado em | 2026-12-09 |
@@ -64,39 +64,40 @@ Taxas médias de juros por instituição financeira em janelas móveis de 5 dias
 ## Conteúdo
 
 - Uma linha por instituição, modalidade (de um segmento) e janela. Em 2026, até a janela de 2026-11-17, são 169.221 linhas em 223 inícios de janela, com 29 modalidades (17 de pessoa física e 12 de pessoa jurídica) e 206 instituições (conferido em 2026-12-09). A série começa em 2012-01, com cerca de 3,7 mil janelas e uma estimativa de 2 a 3 milhões de linhas até hoje.
-- **Janelas.** `inicio_periodo` e `fim_periodo` delimitam a janela. As modalidades diárias usam janelas móveis de 5 dias úteis (de 4 a 10 dias corridos entre o início e o fim), uma por dia útil, que se sobrepõem; as seis modalidades mensais (financiamento imobiliário) usam o mês civil (`2026-01-01` a `2026-01-31`).
+- **Janelas.** `data_inicio_periodo` e `data_fim_periodo` delimitam a janela. As modalidades diárias usam janelas móveis de 5 dias úteis (de 4 a 10 dias corridos entre o início e o fim), uma por dia útil, que se sobrepõem; as seis modalidades mensais (financiamento imobiliário) usam o mês civil (`2026-01-01` a `2026-01-31`).
 - Em 2026, 312 linhas têm taxa 0,00 (11 modalidades): a fonte publica o zero, e o lake o mantém.
 
 ## Variáveis
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `inicio_periodo` | `InicioPeriodo` | data | Primeiro dia da janela | AAAA-MM-DD | todo |
-| `fim_periodo` | `FimPeriodo` | data | Último dia da janela | AAAA-MM-DD | todo |
-| `codigo_segmento` | `codigoSegmento` | texto | Código do segmento do cliente | `1` pessoa física, `2` pessoa jurídica | todo |
-| `segmento` | `Segmento` | texto | Segmento do cliente | `Pessoa Física`, `Pessoa Jurídica` | todo |
-| `codigo_modalidade` | `codigoModalidade` | texto | Código da modalidade de crédito (ver `juros-parametros-consulta`) | por exemplo `204101` | todo |
-| `modalidade` | `Modalidade` | texto | Modalidade de crédito | 29 valores | todo |
-| `posicao` | `Posicao` | inteiro | Posição da instituição no ranking de taxas da modalidade e da janela (1 é a menor taxa) | posição | todo |
-| `instituicao_financeira` | `InstituicaoFinanceira` | texto | Nome da instituição financeira | — | todo |
-| `taxa_juros_ao_mes` | `TaxaJurosAoMes` | decimal | Taxa média de juros, ponderada pelos valores contratados (segundo a fonte), com os encargos fiscais e operacionais | % ao mês | todo |
-| `taxa_juros_ao_ano` | `TaxaJurosAoAno` | decimal | Taxa média de juros equivalente | % ao ano | todo |
-| `cnpj8` | `cnpj8` | texto | Os 8 primeiros dígitos do CNPJ da instituição (a raiz) | 8 dígitos | todo |
-| `ano` | `InicioPeriodo` (ano) | inteiro | Ano do início da janela | — | todo |
+| `data_inicio_periodo` | `InicioPeriodo` / `inicioPeriodo` | data | Primeiro dia do período da consulta (a semana de coleta das taxas médias). | — | 2026 |
+| `data_fim_periodo` | `FimPeriodo` / `fimPeriodo` | data | Último dia do período da consulta. | — | 2026 |
+| `codigo_segmento` | `codigoSegmento` | texto | Código do segmento de clientes (por exemplo 1 para pessoa física e 2 para pessoa jurídica), como a fonte publica. | — | 2026 |
+| `nome_segmento` | `Segmento` / `segmento` | texto | Nome do segmento de clientes (Pessoa Física, Pessoa Jurídica). | — | 2026 |
+| `codigo_modalidade` | `codigoModalidade` | texto | Código da modalidade de crédito, como a fonte publica (texto numérico). | — | 2026 |
+| `nome_modalidade` | `Modalidade` / `modalidade` | texto | Nome da modalidade de crédito, incluindo o indexador (por exemplo Financiamento imobiliário com taxas de mercado - Prefixado). | — | 2026 |
+| `posicao` | `Posicao` | inteiro | Posição da instituição no ranking de taxas da modalidade (1 é a menor taxa). | — | 2026 |
+| `nome_instituicao_financeira` | `InstituicaoFinanceira` | texto | Nome da instituição financeira, como a fonte publica. | — | 2026 |
+| `percentual_juros_ao_mes` | `TaxaJurosAoMes` | número | Taxa média de juros ao mês da instituição na modalidade e no período. | % ao mês | 2026 |
+| `percentual_juros_ao_ano` | `TaxaJurosAoAno` | número | Taxa média de juros ao ano da instituição na modalidade e no período. | % ao ano | 2026 |
+| `cnpj_basico` | `cnpj8` | texto | CNPJ básico (8 primeiros dígitos) da instituição financeira, com zeros à esquerda. | — | 2026 |
 
 ## No lake
 
 - Dataset `bcb-microdados/juros-diaria`, particionado por `ano` (o ano de `InicioPeriodo`); um Parquet por ano do bruto.
-- Nenhuma coluna da fonte é descartada. As duas datas viram data; `codigo_segmento`, `codigo_modalidade` e `cnpj8` ficam texto (códigos); `posicao`, inteiro; as taxas, ponto flutuante.
+- O Parquet é tipado pelo contrato de colunas `contratos/juros-diaria.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- Nenhuma coluna da fonte é descartada. `data_inicio_periodo` e `data_fim_periodo` são datas; `codigo_segmento`, `codigo_modalidade` e `cnpj_basico` ficam texto (códigos); `posicao`, inteiro de 32 bits; as taxas (`percentual_juros_ao_mes`, `percentual_juros_ao_ano`), ponto flutuante de 64 bits, em % (a taxa de 1,48 ao mês chega como `1.48`).
 - Uma janela que começa num ano e termina no seguinte fica no ano do início.
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `inicio_periodo` → `data_inicio_periodo`, `fim_periodo` → `data_fim_periodo`, `segmento` → `nome_segmento`, `modalidade` → `nome_modalidade`, `instituicao_financeira` → `nome_instituicao_financeira`, `taxa_juros_ao_mes` → `percentual_juros_ao_mes`, `taxa_juros_ao_ano` → `percentual_juros_ao_ano`, `cnpj8` → `cnpj_basico`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
-- **As janelas se sobrepõem.** Cada dia útil começa uma janela de 5 dias úteis, então a mesma operação entra em várias janelas. Não some linhas de janelas diferentes; para uma série, escolha uma instituição e uma modalidade e acompanhe `inicio_periodo`.
-- **Inclui as modalidades mensais.** As seis de financiamento imobiliário aparecem com janela de um mês civil e repetem os dados de `juros-mensal` (38 de 38 linhas iguais em 2026-01, conferido em 2026-12-09). Filtre `modalidade` ou a duração da janela para separar.
+- **As janelas se sobrepõem.** Cada dia útil começa uma janela de 5 dias úteis, então a mesma operação entra em várias janelas. Não some linhas de janelas diferentes; para uma série, escolha uma instituição e uma modalidade e acompanhe `data_inicio_periodo`.
+- **Inclui as modalidades mensais.** As seis de financiamento imobiliário aparecem com janela de um mês civil e repetem os dados de `juros-mensal` (38 de 38 linhas iguais em 2026-01, conferido em 2026-12-09). Filtre `nome_modalidade` ou a duração da janela para separar.
 - **O ranking é por modalidade e janela.** `posicao` 1 é a menor taxa; a quantidade de instituições varia (até 87 posições numa modalidade em 2026).
 - **Taxas zero e muito baixas existem na fonte.** Em 2026 há 312 linhas com taxa 0,00; confira antes de usar a menor taxa como referência de mercado.
-- **A chave é `inicio_periodo`, `fim_periodo`, `codigo_segmento`, `codigo_modalidade` e `posicao`.** O nome da instituição não identifica a linha: o mesmo `cnpj8` pode aparecer em modalidades e segmentos diferentes.
+- **A chave é `data_inicio_periodo`, `data_fim_periodo`, `codigo_segmento`, `codigo_modalidade` e `posicao`.** O nome da instituição não identifica a linha: o mesmo `cnpj_basico` pode aparecer em modalidades e segmentos diferentes.
 - **Não é a taxa média do sistema.** O BCB publica a taxa média por instituição; a taxa média de uma modalidade no mercado vem do SGS e da estatística monetária.
 
 ## Exemplos
@@ -109,14 +110,14 @@ import polars as pl
 df = pl.scan_parquet(
     "lake/bcb-microdados/juros-diaria/**/*.parquet", hive_partitioning=True
 )
-ultima = df.select(pl.col("inicio_periodo").max()).collect().item()
+ultima = df.select(pl.col("data_inicio_periodo").max()).collect().item()
 ranking = (
     df.filter(
-        (pl.col("inicio_periodo") == ultima)
+        (pl.col("data_inicio_periodo") == ultima)
         & (pl.col("codigo_segmento") == "1")
-        & (pl.col("modalidade").str.contains("rotativo total"))
+        & (pl.col("nome_modalidade").str.contains("rotativo total"))
     )
-    .select("posicao", "instituicao_financeira", "taxa_juros_ao_mes")
+    .select("posicao", "nome_instituicao_financeira", "percentual_juros_ao_mes")
     .sort("posicao")
     .head(5)
     .collect()

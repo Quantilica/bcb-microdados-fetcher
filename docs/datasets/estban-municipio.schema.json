@@ -1,38 +1,38 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "estban-municipio",
-  "gerado_em": "2026-11-08T19:53:55+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "ano",
     "mes"
   ],
   "colunas": [
     {
-      "nome": "data_base",
+      "nome": "competencia",
       "tipos": [
-        "int64"
+        "date32[day]"
       ]
     },
     {
-      "nome": "uf",
-      "tipos": [
-        "large_string"
-      ]
-    },
-    {
-      "nome": "codmun",
-      "tipos": [
-        "int64"
-      ]
-    },
-    {
-      "nome": "municipio",
+      "nome": "sigla_uf",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "cnpj",
+      "nome": "codigo_municipio_bcb",
+      "tipos": [
+        "large_string"
+      ]
+    },
+    {
+      "nome": "nome_municipio",
+      "tipos": [
+        "large_string"
+      ]
+    },
+    {
+      "nome": "cnpj_basico",
       "tipos": [
         "large_string"
       ]
@@ -44,31 +44,31 @@
       ]
     },
     {
-      "nome": "agen_esperadas",
+      "nome": "quantidade_agencias_esperadas",
       "tipos": [
-        "int64"
+        "int32"
       ]
     },
     {
-      "nome": "agen_processadas",
+      "nome": "quantidade_agencias_processadas",
       "tipos": [
-        "int64"
+        "int32"
       ]
     },
     {
-      "nome": "codmun_ibge",
-      "tipos": [
-        "int64"
-      ]
-    },
-    {
-      "nome": "verbete_codigo",
+      "nome": "codigo_municipio_ibge",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "verbete_nome",
+      "nome": "codigo_verbete",
+      "tipos": [
+        "large_string"
+      ]
+    },
+    {
+      "nome": "nome_verbete",
       "tipos": [
         "large_string"
       ]
@@ -76,11 +76,11 @@
     {
       "nome": "valor",
       "tipos": [
-        "int64"
+        "decimal128(20, 0)"
       ]
     },
     {
-      "nome": "moeda",
+      "nome": "simbolo_moeda",
       "tipos": [
         "large_string"
       ]

@@ -12,7 +12,7 @@ dataset:
   unidade: uma janela de datas (início e fim) de uma modalidade diária ou mensal
   granularidade: {espacial: não se aplica, temporal: janela}
   formato_bruto: JSON da API OData Olinda (taxaJuros v2, conjunto de entidades ConsultaDatas), um arquivo só
-  lake: {estado: convertido, particoes: [], chave: [inicio_periodo, fim_periodo, tipo_modalidade], colunas: 3}
+  lake: {estado: convertido, particoes: [], chave: [data_inicio_periodo, data_fim_periodo, tipo_modalidade], colunas: 3}
   dados_pessoais: nenhum
   eras: []
   revisado_em: 2026-12-09
@@ -42,7 +42,7 @@ Lista das janelas de datas (início e fim) da consulta de taxas de juros do BCB,
 | Formato bruto | JSON da API OData Olinda (taxaJuros v2, conjunto de entidades ConsultaDatas), um arquivo só |
 | Estado no lake | convertido |
 | Partições | — |
-| Chave | `inicio_periodo`, `fim_periodo`, `tipo_modalidade` |
+| Chave | `data_inicio_periodo`, `data_fim_periodo`, `tipo_modalidade` |
 | Colunas | 3 |
 | Unidades de medida | — |
 | Dados pessoais | nenhum |
@@ -58,26 +58,28 @@ Lista das janelas de datas (início e fim) da consulta de taxas de juros do BCB,
 ## Conteúdo
 
 - 3.912 janelas em 2026-12-09: 3.734 diárias (`D`, de 2012-01-02 a 2026-11-17) e 178 mensais (`M`, de 2012-01-01 a 2026-10-01).
-- É o catálogo das janelas de `juros-diaria` (e de `juros-mensal`): cada `inicio_periodo` e `fim_periodo` daqui corresponde a uma janela dos rankings.
+- É o catálogo das janelas de `juros-diaria` (e de `juros-mensal`): cada `data_inicio_periodo` e `data_fim_periodo` daqui corresponde a uma janela dos rankings.
 
 ## Variáveis
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `inicio_periodo` | `inicioPeriodo` | data | Primeiro dia da janela | AAAA-MM-DD | todo |
-| `fim_periodo` | `fimPeriodo` | data | Último dia da janela | AAAA-MM-DD | todo |
-| `tipo_modalidade` | `tipoModalidade` | texto | Se a janela é de modalidade diária ou mensal | `D` diária, `M` mensal | todo |
+| `data_inicio_periodo` | `InicioPeriodo` / `inicioPeriodo` | data | Primeiro dia do período da consulta (a semana de coleta das taxas médias). | — | — |
+| `data_fim_periodo` | `FimPeriodo` / `fimPeriodo` | data | Último dia do período da consulta. | — | — |
+| `tipo_modalidade` | `tipoModalidade` | texto | Periodicidade da modalidade na consulta: D (taxas diárias, por semana de coleta) ou M (taxas mensais), como a fonte publica. | — | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/juros-consulta-datas`, sem partição (dimensão): um Parquet só, regravado quando o bruto muda.
-- Nomes em `snake_case` (`inicioPeriodo` vira `inicio_periodo`); as duas datas viram data; `tipo_modalidade` fica texto. Nenhuma coluna é descartada.
+- O Parquet é tipado pelo contrato de colunas `contratos/juros-consulta-datas.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- As duas datas viram data; `tipo_modalidade` fica texto. Nenhuma coluna é descartada.
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `inicio_periodo` → `data_inicio_periodo`, `fim_periodo` → `data_fim_periodo`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
 - **Catálogo de janelas, não de taxas.** Uma janela listada aqui pode ainda não ter taxas no ranking; o contrário (taxa sem janela) não se espera.
 - **Cresce a cada dia útil.** A tabela inteira é baixada a cada verificação (uma requisição de poucos segundos).
-- **A janela diária não é a data de publicação.** `inicio_periodo` é o primeiro dia útil da janela de 5 dias úteis, não o dia em que o BCB publicou.
+- **A janela diária não é a data de publicação.** `data_inicio_periodo` é o primeiro dia útil da janela de 5 dias úteis, não o dia em que o BCB publicou.
 
 ## Exemplos
 
@@ -88,7 +90,7 @@ import polars as pl
 
 df = pl.read_parquet("lake/bcb-microdados/juros-consulta-datas/*.parquet")
 janelas = df.filter(
-    (pl.col("tipo_modalidade") == "D") & (pl.col("inicio_periodo").dt.year() == 2026)
+    (pl.col("tipo_modalidade") == "D") & (pl.col("data_inicio_periodo").dt.year() == 2026)
 ).height
 ```
 

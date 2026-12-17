@@ -13,12 +13,12 @@ dataset:
   unidade: saldo de um verbete da ESTBAN de uma agência bancária, numa data-base
   granularidade: {espacial: agência (com município e UF), temporal: mês}
   formato_bruto: ZIP com um CSV por mês (documento 4500), separado por ponto e vírgula, latin-1, duas linhas de preâmbulo e uma coluna por verbete (formato largo)
-  lake: {estado: convertido, particoes: [ano, mes], chave: [data_base, agencia, verbete_codigo], colunas: 12}
+  lake: {estado: convertido, particoes: [ano, mes], chave: [competencia, cnpj_agencia, codigo_verbete], colunas: 12}
   unidades_de_medida:
     valor: moeda da data-base (coluna moeda), sem centavos
-    data_base: AAAAMM
-    codmun: código de município do BCB
-    codmun_ibge: código IBGE de município (7 dígitos)
+    competencia: AAAAMM
+    codigo_municipio_bcb: código de município do BCB
+    codigo_municipio_ibge: código IBGE de município (7 dígitos)
   dados_pessoais: nenhum
   eras:
     - {desde: 1989-01, mudanca: "valores em cruzado novo (NCz$); antes, cruzado (Cz$)"}
@@ -53,9 +53,9 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 | Formato bruto | ZIP com um CSV por mês (documento 4500), separado por ponto e vírgula, latin-1, duas linhas de preâmbulo e uma coluna por verbete (formato largo) |
 | Estado no lake | convertido |
 | Partições | `ano`, `mes` |
-| Chave | `data_base`, `agencia`, `verbete_codigo` |
+| Chave | `competencia`, `cnpj_agencia`, `codigo_verbete` |
 | Colunas | 12 |
-| Unidades de medida | `valor`: moeda da data-base (coluna moeda), sem centavos; `data_base`: AAAAMM; `codmun`: código de município do BCB; `codmun_ibge`: código IBGE de município (7 dígitos) |
+| Unidades de medida | `valor`: moeda da data-base (coluna moeda), sem centavos; `competencia`: AAAAMM; `codigo_municipio_bcb`: código de município do BCB; `codigo_municipio_ibge`: código IBGE de município (7 dígitos) |
 | Dados pessoais | nenhum |
 | Eras | 1989-01: valores em cruzado novo (NCz$); antes, cruzado (Cz$); 1990-03: valores em cruzeiro (Cr$); 1993-08: valores em cruzeiro real (CR$); 1994-07: valores em real (R$); 2022-07: 12 verbetes deixam de ser publicados; 167+168 passa a 167 e 461+462+463+467+468 passa a 461+467+468 |
 | Revisado em | 2026-11-07 |
@@ -78,34 +78,37 @@ A versão por agência da Estatística Bancária Mensal (ESTBAN) traz os mesmos 
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `data_base` | `#DATA_BASE` | inteiro | Data-base | AAAAMM | todo |
-| `uf` | `UF` | texto | Unidade da federação da agência | sigla | todo |
-| `codmun` | `CODMUN` | inteiro | Código do município no BCB (não é o do IBGE) | — | todo |
-| `municipio` | `MUNICIPIO` | texto | Nome do município da agência | — | todo |
-| `cnpj` | `CNPJ` | texto | Raiz do CNPJ da instituição | 8 dígitos | todo |
-| `nome_instituicao` | `NOME_INSTITUICAO` | texto | Nome da instituição | — | todo |
-| `agencia` | `AGENCIA` | texto | CNPJ completo da agência, sem o apóstrofo da fonte | 14 dígitos | todo |
-| `codmun_ibge` | `CODMUN_IBGE` | inteiro | Código IBGE do município | 7 dígitos | todo |
-| `verbete_codigo` | cabeçalho `VERBETE_<código>_<nome>` | texto | Código do verbete; soma de verbetes com `+` | ver [tabela de verbetes](estban-municipio.md#conteúdo) | todo |
-| `verbete_nome` | cabeçalho `VERBETE_<código>_<nome>` | texto | Nome do verbete, normalizado; somas com `+` | — | todo |
-| `valor` | coluna de cada verbete | inteiro | Saldo do verbete | moeda da data-base, sem centavos | todo |
-| `moeda` | — (gerada) | texto | Padrão monetário da data-base | `Cz$`, `NCz$`, `Cr$`, `CR$`, `R$` | todo |
-| `ano` | — (partição) | inteiro | Ano da data-base | — | todo |
-| `mes` | — (partição) | inteiro | Mês da data-base | 1 a 12 | todo |
+| `competencia` | `#DATA_BASE` / `DATA_BASE` | data | Mês da data-base, como primeiro dia do mês. Coincide com as partições ano e mes. | — | — |
+| `sigla_uf` | `UF` | texto | Sigla da UF do município. Nula nas linhas da fonte sem município informado. | — | — |
+| `codigo_municipio_bcb` | `CODMUN` | texto | Código do município no cadastro do BCB (4 ou 5 dígitos), diferente do código do IBGE. Nulo nas linhas sem município informado. | — | — |
+| `nome_municipio` | `MUNICIPIO` | texto | Nome do município, como a fonte publica (maiúsculas, sem acento). Nulo nas linhas sem município informado. | — | — |
+| `cnpj_basico` | `CNPJ` | texto | CNPJ básico (8 primeiros dígitos) da instituição financeira, com zeros à esquerda; 00000000 é o Banco do Brasil. | — | — |
+| `nome_instituicao` | `NOME_INSTITUICAO` | texto | Nome da instituição financeira, como a fonte publica. | — | — |
+| `cnpj_agencia` | `AGENCIA` | texto | CNPJ completo da agência (14 dígitos, sem máscara): o CNPJ básico da instituição mais a ordem e o dígito verificador da agência. Tem nome próprio porque cnpj_basico já guarda o CNPJ da instituição. A fonte o chama de AGENCIA e antepõe um apóstrofo, que o conversor retira. | — | — |
+| `codigo_municipio_ibge` | `CODMUN_IBGE` | texto | Código do município no IBGE (7 dígitos). Nulo nas linhas sem município informado e nos municípios que a fonte não casou com o IBGE. | — | — |
+| `codigo_verbete` | `codigo_verbete` | texto | Código do verbete do ESTBAN (três dígitos, como 110 ou 160); um verbete composto junta os códigos com +, como 141+142. Coluna derivada do cabeçalho da fonte. | — | — |
+| `nome_verbete` | `nome_verbete` | texto | Nome do verbete como o cabeçalho da fonte o abrevia (em minúsculas, com underscore), por exemplo disponibilidades ou operacoes_de_credito. Coluna derivada do cabeçalho da fonte; nulo/vazio nas linhas de arquivo sem verbetes. | — | — |
+| `valor` | `valor` | decimal | Saldo do verbete, em unidades inteiras da moeda vigente na data-base (simbolo_moeda). Pode ser negativo. Nulo quando a fonte deixa o campo em branco. | — | — |
+| `simbolo_moeda` | `simbolo_moeda` | texto | Símbolo da moeda vigente na data-base: Cz$ (até 1988-12), NCz$ (até 1990-02), Cr$ (até 1993-07), CR$ (até 1994-06) e R$ depois. Coluna derivada da data-base. | — | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/estban-agencia`, particionado por `ano` e `mes`; um Parquet por mês.
-- O formato largo da fonte vira formato longo (`verbete_codigo`, `verbete_nome`, `valor`).
-- `agencia` perde o apóstrofo inicial e fica como texto de 14 dígitos; `cnpj` é texto.
-- Textos perdem os espaços de preenchimento, e `moeda` é acrescentada a partir da data-base (desde a versão 0.4.0).
+- O Parquet é tipado pelo contrato de colunas `contratos/estban-agencia.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- O formato largo da fonte (uma coluna por verbete) vira formato longo: `codigo_verbete`, `nome_verbete` e `valor`.
+- `competencia` é data (o primeiro dia do mês da data-base); `valor` é decimal exato de 20 dígitos sem casas (`decimal(20,0)`), na moeda da época (`simbolo_moeda`); `cnpj_basico`, `codigo_municipio_bcb` e `codigo_municipio_ibge` são texto (preservam zeros à esquerda).
+- `cnpj_agencia` (a coluna `AGENCIA` da fonte) perde o apóstrofo inicial e fica como texto de 14 dígitos: é o CNPJ completo da agência.
+- Textos perdem os espaços de preenchimento (`"COMERCINHO      "` vira `"COMERCINHO"`).
+- `simbolo_moeda` é acrescentada a partir da data-base (desde a versão 0.4.0).
+- Campo de valor em branco na fonte vira nulo; um valor que não é inteiro (por exemplo com casa decimal) faz a conversão do mês falhar.
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `data_base` → `competencia`, `uf` → `sigla_uf`, `codmun` → `codigo_municipio_bcb`, `municipio` → `nome_municipio`, `cnpj` → `cnpj_basico`, `codmun_ibge` → `codigo_municipio_ibge`, `verbete_codigo` → `codigo_verbete`, `verbete_nome` → `nome_verbete`, `moeda` → `simbolo_moeda`, `agencia` → `cnpj_agencia`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
 - **Não some todos os verbetes.** Há verbetes de total (`399`, `899`) e de grupo (`160`, com subitens como `161`, `162` e `169`).
 - **Composição muda em 2022-07**, como na ESTBAN por município: `167+168` passa a `167`, `461+462+463+467+468` passa a `461+467+468` e 12 verbetes deixam de existir.
-- **Moeda da época e sem centavos.** Até 1994-06 os valores estão em Cz$, NCz$, Cr$ ou CR$, sem conversão; a coluna `moeda` diz qual.
-- **Contar agências pelo `agencia`, não pelas linhas.** Cada agência aparece uma vez por verbete; filtre um verbete (por exemplo `399`) antes de contar.
+- **Moeda da época e sem centavos.** Até 1994-06 os valores estão em Cz$, NCz$, Cr$ ou CR$, sem conversão; a coluna `simbolo_moeda` diz qual.
+- **Contar agências pelo `cnpj_agencia`, não pelas linhas.** Cada agência aparece uma vez por verbete; filtre um verbete (por exemplo `399`) antes de contar.
 - **Revisões.** Cada publicação reabrange os seis meses anteriores; números de meses recentes podem mudar.
 
 ## Exemplos
@@ -119,9 +122,9 @@ ag = pl.scan_parquet(
     "lake/bcb-microdados/estban-agencia/**/*.parquet", hive_partitioning=True
 )
 agencias = (
-    ag.filter((pl.col("data_base") == 202506) & (pl.col("verbete_codigo") == "399"))
-    .group_by("cnpj", "nome_instituicao")
-    .agg(pl.col("agencia").n_unique().alias("agencias"))
+    ag.filter((pl.col("competencia") == pl.date(2025, 6, 1)) & (pl.col("codigo_verbete") == "399"))
+    .group_by("cnpj_basico", "nome_instituicao")
+    .agg(pl.col("cnpj_agencia").n_unique().alias("agencias"))
     .sort("agencias", descending=True)
     .collect()
 )

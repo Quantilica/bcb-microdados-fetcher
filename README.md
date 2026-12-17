@@ -53,6 +53,16 @@ quantilica bcb-microdados sync expectativas-selic juros-mensal -o /data/bcb-micr
 quantilica bcb-microdados convert -i /data/bcb-microdados --lake /data/lake
 ```
 
+## Contrato de colunas
+
+Cada dataset tem um contrato de colunas, o arquivo `contratos/<dataset>.columns.toml` empacotado com o fetcher (23 contratos, um por dataset). Ele é a fonte única de nomes e tipos do Parquet: diz o nome da coluna no lake, o nome dela na fonte (por era, quando o cabeçalho mudou), o tipo, o formato das datas, as sentinelas que viram nulo, a descrição e a unidade que alimentam a documentação. O conversor o lê por `bcb_microdados_fetcher.lake.contrato("<dataset>")` e o rodapé de cada Parquet registra `quantilica.schema_version`, a versão e o SHA-256 do contrato.
+
+- Valores em reais são `decimal(p,s)` (somas exatas), as contagens são inteiros, as estatísticas do Focus e as taxas de juros são `float64`, as datas são `date` e os códigos (UF, município, CNPJ, conta, documento) são sempre texto, com os zeros à esquerda.
+- O sigilo estatístico do SCR (`-1` no número de operações) é a sentinela `-1`: a coluna fica nula e `em_sigilo` guarda a marca.
+- Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, **faz a conversão do arquivo falhar**, com a coluna e exemplos na mensagem.
+- Mudar o contrato (versão ou conteúdo) faz o próximo `convert` reconverter os arquivos, sem `--force`.
+- No COSIF, os leiautes de cabeçalho da fonte (com e sem `ATRIBUTO`, `AGENCIA`, `REALIZAVEL ATE 3M`) cabem no mesmo contrato: cada segmento e mês é um Parquet só, e a coluna que um leiaute não traz fica nula.
+
 ## Documentação dos dados
 
 O que cada dataset contém, de onde vem, como chega ao lake e os cuidados de uso: [docs/README.md](docs/README.md).

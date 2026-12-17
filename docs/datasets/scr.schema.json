@@ -1,7 +1,7 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "scr",
-  "gerado_em": "2026-11-07T21:19:12+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "ano",
     "mes"
@@ -10,23 +10,23 @@
     {
       "nome": "data_base",
       "tipos": [
-        "large_string"
+        "date32[day]"
       ]
     },
     {
-      "nome": "uf",
+      "nome": "sigla_uf",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "segmento",
+      "nome": "segmento_instituicao",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "cliente",
+      "nome": "tipo_cliente",
       "tipos": [
         "large_string"
       ]
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "nome": "origem",
+      "nome": "origem_recursos",
       "tipos": [
         "large_string"
       ]
@@ -68,93 +68,93 @@
       ]
     },
     {
-      "nome": "numero_de_operacoes",
+      "nome": "quantidade_operacoes",
       "tipos": [
-        "double"
+        "int32"
       ]
     },
     {
-      "nome": "a_vencer_ate_90_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "a_vencer_de_91_ate_360_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "a_vencer_de_361_ate_1080_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "a_vencer_de_1081_ate_1800_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "a_vencer_de_1801_ate_5400_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "a_vencer_acima_de_5400_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "carteira_a_vencer",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "vencido_de_15_ate_90_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "vencido_acima_de_90_dias",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "carteira_vencida",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "carteira_ativa",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "carteira_inadimplencia",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "ativo_problematico",
-      "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "sigilo",
+      "nome": "em_sigilo",
       "tipos": [
         "bool"
+      ]
+    },
+    {
+      "nome": "valor_a_vencer_ate_90_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_a_vencer_de_91_ate_360_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_a_vencer_de_361_ate_1080_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_a_vencer_de_1081_ate_1800_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_a_vencer_de_1801_ate_5400_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_a_vencer_acima_de_5400_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_carteira_a_vencer",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_vencido_de_15_ate_90_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_vencido_acima_de_90_dias",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_carteira_vencida",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_carteira_ativa",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_carteira_inadimplencia",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "valor_ativo_problematico",
+      "tipos": [
+        "decimal128(18, 2)"
       ]
     }
   ],

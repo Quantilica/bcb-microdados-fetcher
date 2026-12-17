@@ -12,7 +12,7 @@ dataset:
   unidade: uma estatística do Top 5 da Selic para uma reunião do Copom, calculada em uma data, de um tipo de cálculo
   granularidade: {espacial: Brasil, temporal: dia útil de cálculo}
   formato_bruto: JSON da API OData Olinda (Expectativas v1, conjunto de entidades ExpectativasMercadoTop5Selic), um arquivo por ano da data de cálculo
-  lake: {estado: convertido, particoes: [ano], chave: [ano, data, indicador, reuniao, tipo_calculo], colunas: 10}
+  lake: {estado: convertido, particoes: [ano], chave: [ano, data_expectativa, indicador, reuniao, tipo_calculo], colunas: 10}
   unidades_de_medida:
     media: varia com o indicador (ver Cuidados de uso)
     mediana: varia com o indicador (ver Cuidados de uso)
@@ -49,7 +49,7 @@ Estatísticas diárias das expectativas do grupo Top 5 de instituições para a 
 | Formato bruto | JSON da API OData Olinda (Expectativas v1, conjunto de entidades ExpectativasMercadoTop5Selic), um arquivo por ano da data de cálculo |
 | Estado no lake | convertido |
 | Partições | `ano` |
-| Chave | `ano`, `data`, `indicador`, `reuniao`, `tipo_calculo` |
+| Chave | `ano`, `data_expectativa`, `indicador`, `reuniao`, `tipo_calculo` |
 | Colunas | 10 |
 | Unidades de medida | `media`: varia com o indicador (ver Cuidados de uso); `mediana`: varia com o indicador (ver Cuidados de uso); `desvio_padrao`: varia com o indicador (ver Cuidados de uso); `minimo`: varia com o indicador (ver Cuidados de uso); `maximo`: varia com o indicador (ver Cuidados de uso); `coeficiente_variacao`: razão |
 | Dados pessoais | nenhum |
@@ -77,25 +77,25 @@ As descrições vêm da especificação Swagger do serviço Olinda `Expectativas
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `indicador` | `indicador` | texto | Indicador projetado (aqui, sempre a Selic) | `Selic` | todo |
-| `data` | `Data` | data | Data do cálculo da estatística (dia útil) | AAAA-MM-DD | todo |
-| `reuniao` | `reuniao` | texto | Reunião do Copom para a qual a estatística é esperada | `R<n>/<ano>`, por exemplo `R7/2028` | todo |
-| `tipo_calculo` | `tipoCalculo` | texto | Tipo de cálculo do ranking Top 5, por horizonte da projeção | `C` (curto prazo), `M` (médio prazo), `L` (longo prazo) | todo |
-| `media` | `media` | decimal | Média das expectativas das instituições credenciadas | varia com o indicador | todo |
-| `mediana` | `mediana` | decimal | Mediana das expectativas | varia com o indicador | todo |
-| `desvio_padrao` | `desvioPadrao` | decimal | Desvio padrão das expectativas | varia com o indicador | todo |
-| `coeficiente_variacao` | `coeficienteVariacao` | decimal | Coeficiente de variação das expectativas | razão entre o desvio padrão e a média | todo |
-| `minimo` | `minimo` | decimal | Menor expectativa informada | varia com o indicador | todo |
-| `maximo` | `maximo` | decimal | Maior expectativa informada | varia com o indicador | todo |
-| `ano` | `Data` (ano) | inteiro | Ano da data de cálculo | — | todo |
+| `indicador` | `Indicador` | texto | Indicador macroeconômico pesquisado (IPCA, PIB Total, Câmbio, Selic e outros), como a fonte publica. | — | 2004 a 2026 |
+| `data_expectativa` | `Data` | data | Dia útil em que a estatística das expectativas foi calculada (campo Data da fonte). Coincide com a partição ano. | — | 2004 a 2026 |
+| `reuniao` | `Reuniao` | texto | Reunião do Copom para a qual a estatística é esperada, no texto da fonte R<número>/<ano> (por exemplo R1/2026). | — | 2004 a 2026 |
+| `tipo_calculo` | `tipoCalculo` | texto | Tipo de cálculo do ranking Top 5 (os cinco melhores previsores), por horizonte da projeção: C (curto prazo), M (médio prazo) ou L (longo prazo). | — | 2004 a 2026 |
+| `media` | `Media` | número | Média das expectativas das instituições credenciadas. A unidade depende do indicador. | — | 2004 a 2026 |
+| `mediana` | `Mediana` | número | Mediana das expectativas. A unidade depende do indicador. | — | 2004 a 2026 |
+| `desvio_padrao` | `DesvioPadrao` | número | Desvio padrão das expectativas. A unidade depende do indicador. | — | 2004 a 2026 |
+| `coeficiente_variacao` | `CoeficienteVariacao` | número | Coeficiente de variação das expectativas (desvio padrão sobre a média). Só o conjunto top5 da Selic o traz. | — | 2004 a 2026 |
+| `minimo` | `Minimo` | número | Menor expectativa informada. A unidade depende do indicador. | — | 2004 a 2026 |
+| `maximo` | `Maximo` | número | Maior expectativa informada. A unidade depende do indicador. | — | 2004 a 2026 |
 
 ## No lake
 
 - Dataset `bcb-microdados/expectativas-top5-selic`, particionado por `ano` (o ano de `Data`); um Parquet por ano do bruto.
-- Nenhuma coluna da fonte é descartada nem alterada. Os nomes viram `snake_case` (`baseCalculo` vira `base_calculo`, `numeroRespondentes`, `numero_respondentes`).
-- `data` vira data; `media`, `mediana`, `desvio_padrao`, `minimo` e `maximo` viram ponto flutuante de 64 bits; `numero_respondentes` e `base_calculo`, inteiro de 64 bits; o resto, texto (`data_referencia` fica texto, `11/2028` não é data).
-- O ano da partição vem do nome do arquivo e tem de ser o de todas as linhas; um arquivo com linha de outro ano é erro do arquivo, não é gravado.
-- Fidelidade: o lake tem as mesmas linhas e colunas do bruto (conferido em 2026-12-09 com os anos de 2004 e 2026).
+- O Parquet é tipado pelo contrato de colunas `contratos/expectativas-top5-selic.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- Nenhuma coluna da fonte é descartada. Os nomes seguem o contrato (`Data` vira `data_expectativa`, `baseCalculo`, `codigo_base_calculo`, `numeroRespondentes`, `quantidade_respondentes`); a fonte escreve alguns nomes com maiúscula inicial e outros em minúsculas conforme o conjunto e o ano, e o casamento ignora a caixa.
+- `data_expectativa` é data; `media`, `mediana`, `desvio_padrao`, `coeficiente_variacao`, `minimo` e `maximo` são ponto flutuante de 64 bits; `reuniao` fica texto `R<n>/<ano>`; `tipo_calculo` é texto; o resto, texto.
+- Os valores `media`, `mediana`, `minimo` e `maximo` chegam como estão: o conversor não filtra nem arredonda.
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `data` → `data_expectativa`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
@@ -103,7 +103,7 @@ As descrições vêm da especificação Swagger do serviço Olinda `Expectativas
 - **O Top 5 não é o conjunto inteiro de respondentes.** A própria fonte fala em "rankings Top 5" e em "datas de referência dos rankings" (ver `expectativas-datas-referencia`): as estatísticas são as de um grupo de cinco instituições escolhido por ranking, por horizonte (`tipo_calculo`: curto, médio e longo prazo), segundo a metodologia do BCB, que a API não repete. Não as compare com as do conjunto completo sem filtrar a mesma data e o mesmo período; o dado não diz quem são as instituições (a fonte não publica o microdado por instituição).
 - **Nomes de coluna em minúsculas na fonte.** Neste conjunto a API devolve `indicador`, `reuniao`, `media`, `mediana`, `desvioPadrao`, `minimo` e `maximo` em minúsculas; no lake todos seguem o mesmo `snake_case` dos demais conjuntos (`desvio_padrao`).
 - **Há estatísticas vazias.** Em partes do histórico antigo o desvio padrão, o mínimo e o máximo vêm nulos (por exemplo, todas as linhas do Top 5 mensal de 2001-11 a 2001-12 não têm `desvio_padrao` nas amostras conferidas); a fonte não informa a causa.
-- **Duas datas por linha.** `data` é o dia do cálculo; `data_referencia` (ou `reuniao`) é o período projetado, que pode estar anos à frente do dia. Para a série de um mesmo período de referência ao longo do tempo, filtre `data_referencia`; para a curva de um dia, filtre `data`.
+- **Duas datas por linha.** `data_expectativa` é o dia do cálculo; `reuniao` é o período projetado, que pode estar anos à frente do dia. Para a série de um mesmo período de referência ao longo do tempo, filtre `reuniao`; para a curva de um dia, filtre `data_expectativa`.
 - **Revisões retroativas.** O fetcher rebaixa a cada execução os 14 dias que antecedem a última data guardada e troca essas linhas no bruto, para pegar revisões; a fonte não informa quando revisa (não há `ETag` nem `Last-Modified`), e as revisões antigas fora da janela só entram com uma carga completa (`sync --force`).
 
 ## Exemplos
@@ -116,9 +116,9 @@ import polars as pl
 df = pl.scan_parquet(
     "lake/bcb-microdados/expectativas-top5-selic/**/*.parquet", hive_partitioning=True
 )
-ultimo = df.select(pl.col("data").max()).collect().item()
+ultimo = df.select(pl.col("data_expectativa").max()).collect().item()
 curva = (
-    df.filter((pl.col("data") == ultimo) & (pl.col("tipo_calculo") == "C"))
+    df.filter((pl.col("data_expectativa") == ultimo) & (pl.col("tipo_calculo") == "C"))
     .select("reuniao", "mediana", "coeficiente_variacao")
     .collect()
 )

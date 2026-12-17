@@ -1,32 +1,32 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "pix-municipio-transacoes",
-  "gerado_em": "2026-11-07T21:19:42+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "ano",
     "mes"
   ],
   "colunas": [
     {
-      "nome": "codigo_ibge",
+      "nome": "codigo_municipio_ibge",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "municipio",
+      "nome": "nome_municipio",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "uf_ibge",
+      "nome": "codigo_uf",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "estado",
+      "nome": "nome_uf",
       "tipos": [
         "large_string"
       ]
@@ -38,81 +38,81 @@
       ]
     },
     {
-      "nome": "regiao",
+      "nome": "nome_regiao",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "vl_pagador_pf",
+      "nome": "valor_pagador_pf",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "qt_pagador_pf",
+      "nome": "quantidade_pagador_pf",
       "tipos": [
         "int64"
       ]
     },
     {
-      "nome": "vl_pagador_pj",
+      "nome": "valor_pagador_pj",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "qt_pagador_pj",
+      "nome": "quantidade_pagador_pj",
       "tipos": [
         "int64"
       ]
     },
     {
-      "nome": "vl_recebedor_pf",
+      "nome": "valor_recebedor_pf",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "qt_recebedor_pf",
+      "nome": "quantidade_recebedor_pf",
       "tipos": [
         "int64"
       ]
     },
     {
-      "nome": "vl_recebedor_pj",
+      "nome": "valor_recebedor_pj",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "qt_recebedor_pj",
+      "nome": "quantidade_recebedor_pj",
       "tipos": [
         "int64"
       ]
     },
     {
-      "nome": "qt_pes_pagador_pf",
+      "nome": "quantidade_pessoas_pagador_pf",
       "tipos": [
-        "int64"
+        "int32"
       ]
     },
     {
-      "nome": "qt_pes_pagador_pj",
+      "nome": "quantidade_pessoas_pagador_pj",
       "tipos": [
-        "int64"
+        "int32"
       ]
     },
     {
-      "nome": "qt_pes_recebedor_pf",
+      "nome": "quantidade_pessoas_recebedor_pf",
       "tipos": [
-        "int64"
+        "int32"
       ]
     },
     {
-      "nome": "qt_pes_recebedor_pj",
+      "nome": "quantidade_pessoas_recebedor_pj",
       "tipos": [
-        "int64"
+        "int32"
       ]
     }
   ],

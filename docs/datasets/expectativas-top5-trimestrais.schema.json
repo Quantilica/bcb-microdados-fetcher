@@ -1,7 +1,7 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "expectativas-top5-trimestrais",
-  "gerado_em": "2026-12-09T08:31:16+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "ano"
   ],
@@ -15,7 +15,7 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "data",
+      "nome": "data_expectativa",
       "tipos": [
         "date32[day]"
       ],
@@ -23,7 +23,7 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "data_referencia",
+      "nome": "trimestre_projetado",
       "tipos": [
         "large_string"
       ],
@@ -79,9 +79,9 @@
       "periodo_fim": "2026"
     },
     {
-      "nome": "numero_respondentes",
+      "nome": "quantidade_respondentes",
       "tipos": [
-        "int64"
+        "int32"
       ],
       "periodo_inicio": "2021",
       "periodo_fim": "2026"

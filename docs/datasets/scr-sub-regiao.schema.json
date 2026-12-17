@@ -1,26 +1,26 @@
 {
   "fonte": "bcb-microdados",
   "dataset": "scr-sub-regiao",
-  "gerado_em": "2026-11-07T21:19:42+00:00",
+  "gerado_em": "2026-12-17T16:22:37+00:00",
   "particoes": [
     "ano",
     "mes"
   ],
   "colunas": [
     {
-      "nome": "cliente",
+      "nome": "tipo_cliente",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "estado",
+      "nome": "sigla_uf",
       "tipos": [
         "large_string"
       ]
     },
     {
-      "nome": "sub_regiao",
+      "nome": "codigo_sub_regiao",
       "tipos": [
         "large_string"
       ]
@@ -34,60 +34,59 @@
     {
       "nome": "risco",
       "tipos": [
-        "large_string",
-        "null"
+        "large_string"
       ]
     },
     {
-      "nome": "operacoes",
+      "nome": "quantidade_operacoes",
       "tipos": [
-        "int64"
+        "int32"
       ]
     },
     {
-      "nome": "carteira",
-      "tipos": [
-        "decimal128(20, 2)"
-      ]
-    },
-    {
-      "nome": "a_vencer_ate_90_dias",
+      "nome": "valor_carteira",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "a_vencer_de_91_a_360_dias",
+      "nome": "valor_a_vencer_ate_90_dias",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "a_vencer_de_361_a_1080_dias",
+      "nome": "valor_a_vencer_de_91_a_360_dias",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "a_vencer_de_1081_a_1800_dias",
+      "nome": "valor_a_vencer_de_361_a_1080_dias",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "a_vencer_de_1801_a_5400_dias",
+      "nome": "valor_a_vencer_de_1081_a_1800_dias",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "a_vencer_acima_de_5400_dias",
+      "nome": "valor_a_vencer_de_1801_a_5400_dias",
       "tipos": [
         "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "vencido_acima_de_15_dias",
+      "nome": "valor_a_vencer_acima_de_5400_dias",
+      "tipos": [
+        "decimal128(20, 2)"
+      ]
+    },
+    {
+      "nome": "valor_vencido_acima_de_15_dias",
       "tipos": [
         "decimal128(20, 2)"
       ]

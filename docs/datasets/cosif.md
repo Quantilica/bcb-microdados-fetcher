@@ -12,13 +12,13 @@ dataset:
   unidade: saldo de uma conta Cosif de uma instituição (ou conglomerado) em um documento e data-base
   granularidade: {espacial: instituição ou conglomerado (sem recorte geográfico), temporal: mês}
   formato_bruto: ZIP com um CSV por segmento e mês, separado por ponto e vírgula, codificação cp1252, vírgula decimal; layout de largura fixa em parte dos conglomerados (2007 a 2010)
-  lake: {estado: convertido, particoes: [segmento, ano, mes], chave: [data_base, documento, cnpj, cod_congl, conta], colunas: 17}
+  lake: {estado: convertido, particoes: [segmento, ano, mes], chave: [competencia, codigo_documento, cnpj_basico, codigo_conglomerado, codigo_conta], colunas: 16}
   unidades_de_medida:
-    saldo: moeda da data-base (coluna moeda), com centavos
-    realizavel_ate_3m: moeda da data-base (coluna moeda), com centavos
-    realizavel_apos_3m: moeda da data-base (coluna moeda), com centavos
-    data_base: AAAAMM
-    documento: código do documento no Catálogo de Documentos (Cadoc)
+    valor_saldo: moeda da data-base (coluna moeda), com centavos
+    valor_realizavel_ate_3_meses: moeda da data-base (coluna moeda), com centavos
+    valor_realizavel_apos_3_meses: moeda da data-base (coluna moeda), com centavos
+    competencia: AAAAMM
+    codigo_documento: código do documento no Catálogo de Documentos (Cadoc)
   dados_pessoais: nenhum
   eras:
     - {desde: 1989-01, mudanca: "saldos em cruzado novo (NCz$); antes, cruzado (Cz$)"}
@@ -63,9 +63,9 @@ Este dataset reúne os oito segmentos publicados (bancos, cooperativas, consórc
 | Formato bruto | ZIP com um CSV por segmento e mês, separado por ponto e vírgula, codificação cp1252, vírgula decimal; layout de largura fixa em parte dos conglomerados (2007 a 2010) |
 | Estado no lake | convertido |
 | Partições | `segmento`, `ano`, `mes` |
-| Chave | `data_base`, `documento`, `cnpj`, `cod_congl`, `conta` |
-| Colunas | 17 |
-| Unidades de medida | `saldo`: moeda da data-base (coluna moeda), com centavos; `realizavel_ate_3m`: moeda da data-base (coluna moeda), com centavos; `realizavel_apos_3m`: moeda da data-base (coluna moeda), com centavos; `data_base`: AAAAMM; `documento`: código do documento no Catálogo de Documentos (Cadoc) |
+| Chave | `competencia`, `codigo_documento`, `cnpj_basico`, `codigo_conglomerado`, `codigo_conta` |
+| Colunas | 16 |
+| Unidades de medida | `valor_saldo`: moeda da data-base (coluna moeda), com centavos; `valor_realizavel_ate_3_meses`: moeda da data-base (coluna moeda), com centavos; `valor_realizavel_apos_3_meses`: moeda da data-base (coluna moeda), com centavos; `competencia`: AAAAMM; `codigo_documento`: código do documento no Catálogo de Documentos (Cadoc) |
 | Dados pessoais | nenhum |
 | Eras | 1989-01: saldos em cruzado novo (NCz$); antes, cruzado (Cz$); 1990-03: saldos em cruzeiro (Cr$); 1993-08: saldos em cruzeiro real (CR$); 1994-07: saldos em real (R$); 1994-08: aparece a coluna ATRIBUTO (tipo de instituição no Unicad), publicada até 2010-09; 2013-06: começa o segmento combinados (combinados cooperativos); 2014-01: começa o segmento prudencial (conglomerados prudenciais, documentos 4060 e 4066); 2017-01: colunas de realizável até e após 3 meses, publicadas só de 2017-01 a 2017-03; 2017-06: TAXONOMIA passa a trazer também códigos numéricos (5.007, 5.002.014); 2017-10: o segmento sociedades deixa de ser publicado (último mês: 2017-09); 2022-01: o segmento conglomerados (documentos 4040 e 4046) deixa de ser publicado (último mês: 2021-12); 2025-01: novo plano de contas Cosif: contas de 10 dígitos (coluna plano = cosif_2025); 2025-03: consórcios passam a publicar também o documento 4110 |
 | Revisado em | 2026-11-07 |
@@ -80,7 +80,7 @@ Este dataset reúne os oito segmentos publicados (bancos, cooperativas, consórc
 
 ## Conteúdo
 
-Documentos (coluna `documento`) por segmento, como estão no lake:
+Documentos (coluna `codigo_documento`) por segmento, como estão no lake:
 
 | Segmento | Documento | O que é | Período |
 |---|---|---|---|
@@ -103,47 +103,47 @@ A descrição de cada documento está no Catálogo de Documentos (Cadoc) e no ca
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `data_base` | `DATA` / `#DATA_BASE` | inteiro | Data-base da informação | AAAAMM | todo |
-| `documento` | `DOCUMENTO` | inteiro | Documento do Cadoc a que o saldo se refere | 4010, 4016, 4020, 4026, 4040, 4046, 4060, 4066, 4110, 4413, 4423, 4433 | todo |
-| `cnpj` | `CNPJ` | texto | Raiz do CNPJ (8 dígitos) da instituição. Em parte das linhas do segmento prudencial traz o código do conglomerado (`C0085111`) | 8 caracteres | todo |
-| `agencia` | `AGENCIA` | texto | Coluna presente no cabeçalho da fonte, sempre vazia | — | parte dos arquivos |
-| `nome_instituicao` | `NOME_INSTITUICAO` (e variantes antigas do cabeçalho) | texto | Nome da instituição no Unicad | — | todo |
-| `cod_congl` | `COD_CONGL` / `COD.CONGLOMERADO` | texto | Código do conglomerado (`C` + 7 dígitos), preenchido nos segmentos conglomerados e prudencial | — | parte dos arquivos |
-| `nome_congl` | `NOME_CONGL` (e variantes antigas do cabeçalho) | texto | Nome do conglomerado | — | parte dos arquivos |
-| `taxonomia` | `TAXONOMIA` | texto | Tipo de instituição ou conglomerado (`BANCOS MULTIPLOS`, `COOPERATIVAS DE CREDITO`, `CONGLOMERADO PRUDENCIAL`...); desde 2017-06 também códigos numéricos | 31 valores distintos | parte dos arquivos |
-| `conta` | `CONTA` | texto | Código da conta no Cosif | 8 dígitos (plano de 1988) ou 10 dígitos (plano de 2025) | todo |
-| `nome_conta` | `NOME_CONTA` (e variantes antigas do cabeçalho) | texto | Nome da conta | — | todo |
-| `saldo` | `SALDO` | real (float64) | Saldo da conta informado pela instituição | moeda da data-base, com centavos | todo |
-| `moeda` | — (gerada) | texto | Padrão monetário da data-base | `Cz$`, `NCz$`, `Cr$`, `CR$`, `R$` | todo |
-| `plano` | — (gerada) | texto | Plano de contas da data-base | `cosif_1988` (até 2024-12), `cosif_2025` (desde 2025-01) | todo |
-| `atributo` | `ATRIBUTO` | texto | Tipo de instituição no Unicad, uma letra | `A`–`W` | 1994-08 a 2010-09 |
-| `realizavel_ate_3m` | coluna de realizável até 3 meses | real (float64) | Parcela do saldo realizável em até 3 meses | moeda da data-base | 2017-01 a 2017-03 |
-| `realizavel_apos_3m` | coluna de realizável após 3 meses | real (float64) | Parcela do saldo realizável após 3 meses | moeda da data-base | 2017-01 a 2017-03 |
-| `_origem` | — (conversor) | texto | Arquivo de origem da linha: o CSV do ZIP, na forma da chave do arquivo (`cosif_bancos_2024-12__202412bancos`); o rodapé do Parquet lista os arquivos do mês | — | todo (depois da reconversão) |
-| `segmento` | — (partição) | texto | Segmento do arquivo de origem | `bancos`, `cooperativas`, `consorcios`, `sociedades`, `conglomerados`, `prudencial`, `combinados`, `liquidacao` | todo |
-| `ano` | — (partição) | inteiro | Ano da data-base | — | todo |
-| `mes` | — (partição) | texto | Mês da data-base, com 2 dígitos | `01` a `12` | todo |
+| `competencia` | `DATA` / `#DATA_BASE` / `DATA_BASE` | data | Mês da data-base do balancete, como primeiro dia do mês. Coincide com as partições ano e mes. | — | — |
+| `codigo_documento` | `DOCUMENTO` | texto | Código do documento contábil da instituição (4010, 4016, 4020, 4026 nos balancetes de instituições; 4040 e 4046 nos de conglomerados financeiros; 4060 e 4066 nos prudenciais). | — | — |
+| `cnpj_basico` | `CNPJ` | texto | CNPJ básico (8 primeiros dígitos) da instituição, com zeros à esquerda; 00000000 é o Banco do Brasil. Nos conglomerados prudenciais pode ser um código alfanumérico (C0085111). Ausente nos leiautes de conglomerado de 1994 a 2010. | — | — |
+| `codigo_agencia` | `AGENCIA` | texto | Código da agência, quando o balancete é por agência (a fonte a chama de AGENCIA). Nulo nos balancetes das publicações atuais. | — | — |
+| `nome_instituicao` | `NOME_INSTITUICAO` / `NOME INSTITUICAO` | texto | Nome da instituição financeira, como a fonte publica. | — | — |
+| `codigo_conglomerado` | `COD_CONGL` / `COD.CONGLOMERADO` / `COD_CONGLOMERADO` | texto | Código do conglomerado (C seguido de 7 dígitos, como C0049906). Nulo nas linhas de instituições fora de conglomerado. | — | — |
+| `nome_conglomerado` | `NOME_CONGL` / `NOME CONGLOMERADO` / `NOME_CONGLOMERADO` | texto | Nome do conglomerado, como a fonte publica. | — | — |
+| `taxonomia` | `TAXONOMIA` | texto | Classificação da instituição por tipo (por exemplo BANCO DO BRASIL - BANCO MULTIPLO ou CONGLOMERADO FINANCEIRO), por extenso. | — | — |
+| `atributo` | `ATRIBUTO` | texto | Letra de atributo do leiaute de 1994 a 2010 (por exemplo L, U, G), como a fonte publica. Nula nos demais leiautes. | — | — |
+| `codigo_conta` | `CONTA` | texto | Código da conta contábil no plano COSIF, com zeros à esquerda (8 dígitos no plano até 2024 e 10 dígitos no plano de 2025). O plano vigente está em plano_contas. | — | — |
+| `nome_conta` | `NOME_CONTA` / `NOME CONTA` | texto | Nome da conta contábil, como a fonte publica (a caixa muda de um ano para outro). | — | — |
+| `valor_saldo` | `SALDO` | decimal | Saldo da conta na data-base, na moeda vigente do mês (simbolo_moeda), em unidades da moeda com duas casas. Pode ser negativo. | moeda vigente (ver simbolo_moeda) | — |
+| `valor_realizavel_ate_3_meses` | `REALIZAVEL ATE 3M` | decimal | Parcela do saldo realizável em até 3 meses. Só os balancetes de 2017-01 a 2017-03 trazem esta coluna; nas demais linhas é nula. | moeda vigente (ver simbolo_moeda) | — |
+| `valor_realizavel_apos_3_meses` | `REALIZAVEL APOS 3M` | decimal | Parcela do saldo realizável depois de 3 meses. Só os balancetes de 2017-01 a 2017-03 trazem esta coluna; nas demais linhas é nula. | moeda vigente (ver simbolo_moeda) | — |
+| `simbolo_moeda` | `simbolo_moeda` | texto | Símbolo da moeda vigente na data-base: Cz$ (até 1988-12), NCz$ (até 1990-02), Cr$ (até 1993-07), CR$ (até 1994-06) e R$ depois. Coluna derivada da data-base. | — | — |
+| `plano_contas` | `plano_contas` | texto | Plano de contas do COSIF vigente na data-base: cosif_1988 (até 2024-12) ou cosif_2025 (desde 2025-01). Coluna derivada da data-base. | — | — |
 
 ## No lake
 
 - Dataset `bcb-microdados/cosif`, particionado por `segmento`, `ano` (inteiro) e `mes` (texto de 2 dígitos); um Parquet por segmento e mês (`cosif_<segmento>_<AAAAMM>.parquet`), que reúne todos os arquivos CSV do mês no ZIP de origem. A coluna `_origem` traz o arquivo de origem de cada linha e o rodapé do Parquet lista os arquivos (`quantilica.members`, com sha256 e linhas de cada um). Se os arquivos do mesmo segmento tiverem colunas diferentes, cada conjunto de colunas vai para o seu Parquet (`cosif_<segmento>_<AAAAMM>-v2.parquet`...).
-- Os nomes de coluna são normalizados (minúsculas, sem acento). Variantes antigas do cabeçalho são unificadas: `DATA` vira `data_base` e `COD.CONGLOMERADO` vira `cod_congl`, entre outras.
-- `cnpj`, `agencia`, `cod_congl`, `taxonomia` e `conta` são sempre texto: preservam zeros à esquerda (o Banco do Brasil é `00000000`) e os códigos de conglomerado.
+- Os leiautes de cabeçalho da fonte diferentes no mesmo segmento e mês (com e sem `ATRIBUTO`, `AGENCIA`, `REALIZAVEL ATE 3M`) vão para o mesmo Parquet: a coluna que o leiaute não traz fica nula. Até a versão 0.9.3 cada conjunto de colunas ia para um Parquet à parte (`cosif_<segmento>_<AAAAMM>-v2.parquet`).
+- O Parquet é tipado pelo contrato de colunas `contratos/cosif.columns.toml` (versão 2): nomes, tipos, sentinelas, descrição e unidade de cada coluna estão nele e na tabela acima. Uma coluna da fonte que o contrato não declara, ou um valor que não converte para o tipo, faz a conversão do arquivo falhar.
+- Os nomes de coluna seguem o contrato. Variantes antigas do cabeçalho são unificadas: `DATA` e `#DATA_BASE` viram `competencia`; `COD.CONGLOMERADO` e `COD_CONGL`, `codigo_conglomerado`; `NOME CONTA` e `NOME_CONTA`, `nome_conta`; entre outras.
+- `competencia` é data (o primeiro dia do mês da data-base); `valor_saldo`, `valor_realizavel_ate_3_meses` e `valor_realizavel_apos_3_meses` são decimais exatos de 20 dígitos e 2 casas (`decimal(20,2)`), na moeda da época (`simbolo_moeda`).
+- `cnpj_basico`, `codigo_documento`, `codigo_agencia`, `codigo_conglomerado`, `taxonomia`, `atributo` e `codigo_conta` são sempre texto: preservam zeros à esquerda (o Banco do Brasil é `00000000`) e os códigos de conglomerado.
 - No plano de 1988, conta com 10 dígitos começando por `00` perde os dois zeros iniciais, para ficar com os 8 dígitos do plano.
-- Textos perdem os espaços de preenchimento; no layout de largura fixa, o saldo com espaço no lugar do sinal é convertido para número.
-- São acrescentadas `moeda`, `plano`, `_origem` e as colunas de partição `segmento`, `ano` e `mes`.
+- Textos perdem os espaços de preenchimento; no layout de largura fixa, o saldo com zeros e espaço no lugar do sinal é convertido para decimal.
+- São acrescentadas `simbolo_moeda` e `plano_contas` (derivadas da data-base), `_origem` e as colunas de partição `segmento`, `ano` e `mes`.
 - Ficam de fora os arquivos de mês sem dados de consórcios (2009 e 2010).
+- Nomes de antes do contrato (lake anterior ao contrato de colunas, até a reconstrução do lake): `data_base` → `competencia`, `documento` → `codigo_documento`, `cnpj` → `cnpj_basico`, `agencia` → `codigo_agencia`, `cod_congl` → `codigo_conglomerado`, `nome_congl` → `nome_conglomerado`, `conta` → `codigo_conta`, `saldo` → `valor_saldo`, `realizavel_ate_3m` → `valor_realizavel_ate_3_meses`, `realizavel_apos_3m` → `valor_realizavel_apos_3_meses`, `moeda` → `simbolo_moeda`, `plano` → `plano_contas`. As demais colunas mantêm o nome; os tipos também mudaram, como descrito acima.
 
 ## Cuidados de uso
 
 - **Balancete e balanço se repetem em junho e dezembro.** Nesses meses a mesma instituição aparece no balancete (4010, 4040, 4060) e no balanço (4016, 4046, 4066). Filtre um documento só antes de somar ou montar séries.
 - **Não some todas as contas.** Os arquivos trazem as contas até o nível 4 do plano, então contas-mãe e contas-filhas aparecem juntas. Use as contas de total. Por exemplo, o ativo total é a soma das classes 1 e 2: `10000007` + `20000004` no plano de 1988 e `1000000009` + `2000000008` no plano de 2025.
 - **Contas de resultado zeram em junho e dezembro.** Segundo o BCB, as contas de resultado são encerradas na apuração dos balanços semestrais; saldos de resultado não são cumulativos entre semestres.
-- **O plano de contas mudou em 2025-01.** Os códigos de conta do plano de 2025 têm 10 dígitos e não correspondem um a um aos de 1988. Séries que atravessam 2025 precisam de uma correspondência entre os planos; a coluna `plano` diz qual vale em cada linha.
-- **Moeda da época.** Até 1994-06 os saldos estão em Cz$, NCz$, Cr$ ou CR$, sem conversão nem correção monetária. A coluna `moeda` indica o padrão de cada linha.
-- **Prudencial com código no lugar do CNPJ.** No segmento prudencial, parte das linhas traz o código do conglomerado (por exemplo `C0085111`) na coluna `cnpj`. Para agregar por conglomerado use `cod_congl`.
+- **O plano de contas mudou em 2025-01.** Os códigos de conta do plano de 2025 têm 10 dígitos e não correspondem um a um aos de 1988. Séries que atravessam 2025 precisam de uma correspondência entre os planos; a coluna `plano_contas` diz qual vale em cada linha.
+- **Moeda da época.** Até 1994-06 os saldos estão em Cz$, NCz$, Cr$ ou CR$, sem conversão nem correção monetária. A coluna `simbolo_moeda` indica o padrão de cada linha.
+- **Prudencial com código no lugar do CNPJ.** No segmento prudencial, parte das linhas traz o código do conglomerado (por exemplo `C0085111`) na coluna `cnpj_basico`. Para agregar por conglomerado use `codigo_conglomerado`.
 - **Segmentos que acabaram.** `sociedades` vai até 2017-09 e `conglomerados` até 2021-12; o prudencial começa em 2014-01. Séries por segmento têm esses cortes.
-- **`agencia` está sempre vazia** em todas as 40,6 milhões de linhas em que a coluna existe (conferido em 2026-11-07).
+- **`codigo_agencia` está sempre vazia** em todas as 40,6 milhões de linhas em que a coluna existe (conferido em 2026-11-07).
 - **Publicação trimestral.** Desde o Comunicado 44.132/2025 os meses de cada trimestre só saem dois a três meses depois do fim do trimestre.
 
 ## Exemplos
@@ -166,12 +166,12 @@ cosif = pl.scan_parquet(
 ativo = (
     cosif.filter(
         (pl.col("segmento") == "prudencial")
-        & (pl.col("documento") == 4060)
-        & pl.col("conta").is_in(ATIVO)
+        & (pl.col("codigo_documento") == "4060")
+        & pl.col("codigo_conta").is_in(ATIVO)
     )
-    .group_by("data_base", "plano", "moeda")
-    .agg((pl.col("saldo").sum() / 1e9).alias("ativo_bi"))
-    .sort("data_base")
+    .group_by("competencia", "plano_contas", "simbolo_moeda")
+    .agg((pl.col("valor_saldo").sum().cast(pl.Float64) / 1e9).alias("ativo_bi"))
+    .sort("competencia")
     .collect()
 )
 ```
