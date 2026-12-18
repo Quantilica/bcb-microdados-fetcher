@@ -27,6 +27,8 @@ from quantilica.analytics.schema import DataContract  # noqa: E402
 from bcb_microdados_fetcher.lake import SOURCE_ID, contrato, converter  # noqa: E402
 
 DATASETS = converter.datasets()
+# Contratos que subiram de versão; os demais seguem em 2.
+VERSAO_DO_CONTRATO = {"scr-sub-regiao": 3}
 FIX = Path(__file__).parent / "fixtures" / "olinda"
 
 # --- contratos empacotados -----------------------------------------------------------
@@ -53,7 +55,11 @@ def test_contrato_do_dataset(dataset: str) -> None:
     c = contrato(dataset)
 
     assert isinstance(c, DataContract) and contrato(dataset) is c  # em cache
-    assert (c.dataset_id, c.version, c.conformado) == (dataset, 2, True)
+    assert (c.dataset_id, c.version, c.conformado) == (
+        dataset,
+        VERSAO_DO_CONTRATO.get(dataset, 2),
+        True,
+    )
     assert c.colunas_extras == "erro" and c.max_invalid_frac == 0.0
     c.check_definition()
     assert DataContract.from_toml(c.to_toml()).sha256() == c.sha256()

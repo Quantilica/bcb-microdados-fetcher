@@ -7,7 +7,7 @@
 
 [dataset]
 id = "scr-sub-regiao"
-contract_version = 2
+contract_version = 3
 colunas_extras = "erro"
 max_invalid_frac = 0.0
 
