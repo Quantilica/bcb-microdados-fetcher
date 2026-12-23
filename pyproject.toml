@@ -25,17 +25,16 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "quantilica-core>=0.32.0",
+    "quantilica-core>=0.38.0",
 ]
 
 [project.optional-dependencies]
 analysis = [
     "polars>=1.31.0",
-    # PENDENTE (release): o conversor usa o contrato de colunas tipado
-    # (DataContract.from_toml, conform_polars e write_polars(contract=)), que ainda não
-    # está numa versão publicada do quantilica-analytics; subir este piso (e o do
-    # quantilica-core, por SCHEMA_VERSION) para a versão que o trouxer.
-    "quantilica-analytics>=0.16.0",
+    # O conversor usa o contrato de colunas tipado (DataContract.from_toml, conform_polars
+    # e write_polars(contract=)) e, nos grupos, write_group(schema=...) para a coluna que
+    # o membro omite, comportamento do quantilica-analytics 0.24.0.
+    "quantilica-analytics>=0.24.0",
 ]
 
 [project.urls]
@@ -64,7 +63,7 @@ dev = [
     "pytest>=8.0.0",
     "pytest-cov",
     "quantilica-cli>=0.33.0",
-    "quantilica-core[docs]>=0.32.0",
+    "quantilica-core[docs]>=0.38.0",
     "typer>=0.15.4",
     "rich>=13.0.0",
 ]
