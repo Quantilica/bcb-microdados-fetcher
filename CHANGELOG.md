@@ -44,6 +44,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 - `LAYOUT_REVISION`, `COSIF_CONTRACT_VERSION` e o contrato "vazio" que só gravava a revisão de layout no rodapé: a versão do contrato real (`contract_version` 2) faz esse papel e reconverte o lake sozinha.
 
+### Corrigido
+
+- `cosif`: a conversão de um mês com leiautes de cabeçalho diferentes (por exemplo `cooperativas` com e sem `ATRIBUTO`) volta a funcionar com o `quantilica-analytics` 0.24.0. A coluna do contrato que o membro não traz deixou de ser gravada como nula no membro (consta em `quantilica.missing_columns`), e o arquivo do mês, que tem um esquema só, passou a recusar o grupo ("declare it in `schema`"). O conversor declara o esquema do contrato ao gravar o grupo: a coluna ausente fica nula nas linhas do membro, como antes. Nos demais datasets, a coluna do contrato que o arquivo não traz deixa de ser gravada como coluna nula e passa a constar só em `quantilica.missing_columns`.
+
 ## [0.9.3] - 2026-12-13
 
 ### Corrigido

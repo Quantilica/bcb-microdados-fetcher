@@ -45,7 +45,7 @@ try:
     )
     from quantilica.analytics.lake_nomes import chave_de_casamento
     from quantilica.analytics.lake_tipos import TiposError, conform_polars
-    from quantilica.analytics.schema import DataContract
+    from quantilica.analytics.schema import DataContract, parse_type
     from quantilica.core.lake import (
         LAYOUT_VERSION,
         SCHEMA_VERSION,
@@ -1581,8 +1581,18 @@ def _convert_cosif_groups(
                 else:
                     with ExitStack() as stack:
                         gm = [_group_member(m, stack, res) for m in group]
+                        # O arquivo do mes tem um esquema so: a coluna do contrato que o
+                        # membro nao traz (omitida dele) fica nula nas linhas dele.
                         written = writer.write_group(
-                            group_key, gm, converter=_CONVERTER, **options
+                            group_key,
+                            gm,
+                            converter=_CONVERTER,
+                            schema={
+                                f.name: parse_type(f.tipo or "")
+                                for f in tipado.fields
+                                if f.name not in partitions
+                            },
+                            **options,
                         )
                     res.converted += len(written.written)
                     res.skipped += len(written.kept)
