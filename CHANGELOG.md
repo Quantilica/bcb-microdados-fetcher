@@ -47,6 +47,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Corrigido
 
 - `cosif`: a conversão de um mês com leiautes de cabeçalho diferentes (por exemplo `cooperativas` com e sem `ATRIBUTO`) volta a funcionar com o `quantilica-analytics` 0.24.0. A coluna do contrato que o membro não traz deixou de ser gravada como nula no membro (consta em `quantilica.missing_columns`), e o arquivo do mês, que tem um esquema só, passou a recusar o grupo ("declare it in `schema`"). O conversor declara o esquema do contrato ao gravar o grupo: a coluna ausente fica nula nas linhas do membro, como antes. Nos demais datasets, a coluna do contrato que o arquivo não traz deixa de ser gravada como coluna nula e passa a constar só em `quantilica.missing_columns`.
+- `lake`: o tratador de bytes que o cp1252 deixa indefinidos (0x81, 0x8D, 0x8F, 0x90, 0x9D) nunca valia, porque o CPython reporta esse erro como `charmap`; um CSV da COSIF com um desses bytes virava erro de conversão em vez de passar o byte como o caractere C1 de mesmo código.
 
 ## [0.9.3] - 2026-12-13
 

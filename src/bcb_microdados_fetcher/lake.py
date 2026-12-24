@@ -198,7 +198,7 @@ def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
     # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
     # ``UnicodeDecodeError`` (o handler e do decodificador).
     assert isinstance(err, UnicodeDecodeError)
-    if err.encoding.lower().replace("-", "").replace("_", "") != "cp1252":
+    if err.encoding.lower() not in ("cp1252", "charmap"):  # CPython: "charmap"
         raise err
     return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
 

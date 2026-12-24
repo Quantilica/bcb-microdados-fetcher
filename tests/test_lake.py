@@ -644,3 +644,46 @@ def test_inventory_cosif_csv_solto_membro_grande_e_zip_ruim(tmp_path: Path) -> N
 
 def test_inventory_dir_inexistente(tmp_path: Path) -> None:
     assert converter.inventory(tmp_path / "nada") == []
+
+
+_BYTES_C1 = [0x81, 0x8D, 0x8F, 0x90, 0x9D]
+
+
+def _cosif_com_nome(nome: bytes) -> bytes:
+    return _COSIF_CABECALHO.encode("cp1252") + (
+        b"202412;4010;00000000;0001;" + nome + b";0;NENHUM;0;11112222;CAIXA;1,00\n"
+    )
+
+
+def test_cosif_byte_indefinido_no_cp1252_passa_como_controle_c1(
+    tmp_path: Path,
+) -> None:
+    """0x81, 0x8D, 0x8F, 0x90 e 0x9D nao existem no cp1252: viram o C1 de mesmo codigo
+    pelo caminho real de leitura (a conversao), sem erro e sem U+FFFD."""
+    for byte in _BYTES_C1:
+        raw = tmp_path / f"raw{byte:x}" / "cosif"
+        raw.mkdir(parents=True)
+        with zipfile.ZipFile(raw / "202412BANCOS@20261101.zip", "w") as zf:
+            zf.writestr(
+                "202412BANCOS.csv", _cosif_com_nome(b"BANCO \x80" + bytes([byte]))
+            )
+        lake = tmp_path / f"lake{byte:x}"
+        lake.mkdir()
+        res = converter.convert(raw.parent, lake)
+        assert not res.errors, (hex(byte), res.errors)
+        assert res.converted == 1
+        nome = _rows(lake / "bcb-microdados" / "cosif")["nome_instituicao"][0]
+        assert nome == "BANCO €" + chr(byte)
+
+
+def test_cosif_byte_definido_no_cp1252_continua_igual(tmp_path: Path) -> None:
+    raw = tmp_path / "raw" / "cosif"
+    raw.mkdir(parents=True)
+    with zipfile.ZipFile(raw / "202412BANCOS@20261101.zip", "w") as zf:
+        zf.writestr("202412BANCOS.csv", _cosif_com_nome(b"CAIXA ECON\xd4MICA \x80"))
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    res = converter.convert(raw.parent, lake)
+    assert not res.errors, res.errors
+    nome = _rows(lake / "bcb-microdados" / "cosif")["nome_instituicao"][0]
+    assert nome == "CAIXA ECONÔMICA €"
