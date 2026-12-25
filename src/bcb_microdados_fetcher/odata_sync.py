@@ -32,6 +32,15 @@ ordem da chave natural da linha, e continua da última chave vista.
   SICOR (ano e mês em texto, uma consulta por mês). Ver ``MODO_FUNCAO`` e
   ``MODO_ANO_MES`` em ``constants``. Em ambos o arquivo é o ano; a resposta que
   chega ao limite de linhas da consulta é erro (truncada), nunca arquivo.
+- Um conjunto só publica a posição vigente e não guarda histórico (as agências,
+  ``MODO_RETRATO``): o fetcher **acumula um retrato por data da posição**. O arquivo é
+  ``agencias/agencias_<AAAA-MM-DD>@<carimbo>.json``, com a data lida da própria
+  resposta (campo ``Posicao``, nunca o relógio) e o carimbo do dia da coleta que
+  gravou aquela versão. Posição que já está no bruto com o mesmo conteúdo não grava
+  nada (só a verificação do dia no sidecar); com conteúdo diferente vira versão nova
+  daquele dia (outro carimbo; mesmo dia, o arquivo é reescrito); posição nova vira
+  arquivo novo. O dia em que a coleta não roda deixa uma lacuna que a fonte não deixa
+  recuperar, e uma lacuna não é erro: a coleta nunca procura posição que falta.
 - Tudo é escrito num temporário e trocado de uma vez; uma interrupção no meio da
   paginação não deixa arquivo pela metade, e a execução seguinte recomeça a entrada
   (um ano de um conjunto), sem duplicar linha.
@@ -44,6 +53,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -59,11 +69,13 @@ from quantilica.core.manifests import (
     write_manifest_sidecar,
 )
 from quantilica.core.odata import PageFetcher, iter_odata_key_pages
+from quantilica.core.storage import stamp_filename
 
 from .client import olinda_url
 from .constants import (
     MODO_ANO_MES,
     MODO_FUNCAO,
+    MODO_RETRATO,
     OLINDA_CONSULTA_MAXIMA,
     OLINDA_PAGE_SIZE,
     OlindaDataset,
@@ -75,9 +87,13 @@ __all__ = [
     "OLINDA_ODATA_PROTOCOL",
     "SyncOutcome",
     "SyncStatus",
+    "data_do_retrato",
     "is_frozen",
+    "latest_retrato",
     "latest_version",
     "read_rows",
+    "retrato_filename",
+    "vigente_da_entrada",
     "serialize_rows",
     "sync_olinda_entry",
 ]
@@ -134,6 +150,63 @@ def latest_version(path: Path) -> Path | None:
     ]
     # ``select_current`` devolve o mesmo tipo que recebe (``PurePath`` para o pyright).
     return max(cast("list[Path]", select_current(candidates)), default=None)
+
+
+def retrato_filename(spec: OlindaDataset, posicao: dt.date, stamp: dt.date) -> str:
+    """Nome do bruto do retrato de ``posicao``, coletado em ``stamp``.
+
+    ``agencias_2026-12-23@20261225.json``: a gramática do identificador, com o token
+    de data diária ``AAAA-MM-DD`` (a data da posição) e o carimbo do dia da coleta.
+    """
+    return stamp_filename(f"{spec.dataset}_{posicao.isoformat()}", "json", stamp)
+
+
+def data_do_retrato(spec: OlindaDataset, path: Path) -> dt.date | None:
+    """A data da posição no nome de um bruto de retrato (``None`` se não for um)."""
+    achado = re.fullmatch(
+        rf"{re.escape(spec.dataset)}_(\d{{4}}-\d{{2}}-\d{{2}})", file_key(path)
+    )
+    if achado is None or path.suffix != ".json":
+        return None
+    try:
+        return dt.date.fromisoformat(achado[1])
+    except ValueError:
+        return None
+
+
+def latest_retrato(pasta: Path, spec: OlindaDataset) -> Path | None:
+    """A versão vigente do retrato de posição mais recente da ``pasta``.
+
+    A posição mais recente é a de maior data no nome; dentro dela, a versão de maior
+    carimbo. ``None`` se a pasta não tem nenhum retrato. Os nomes que não são de
+    retrato (o ``agencias@AAAAMMDD.json`` do ensaio antigo) não contam.
+    """
+    if not pasta.is_dir():
+        return None
+    candidatos = [
+        p
+        for p in pasta.iterdir()
+        if p.is_file()
+        and not p.name.endswith((MANIFEST_SIDECAR_SUFFIX, ".tmp"))
+        and data_do_retrato(spec, p) is not None
+    ]
+    vigentes = cast("list[Path]", select_current(candidatos))
+    return max(
+        vigentes,
+        key=lambda p: (data_do_retrato(spec, p) or dt.date.min, p.name),
+        default=None,
+    )
+
+
+def vigente_da_entrada(spec: OlindaDataset, path: Path) -> Path | None:
+    """O arquivo vigente de que a coleta de ``path`` parte.
+
+    Retrato: o da posição mais recente da pasta (o nome só se conhece depois da
+    consulta). Os demais: a versão mais recente do mesmo arquivo (``latest_version``).
+    """
+    if spec.modo == MODO_RETRATO:
+        return latest_retrato(path.parent, spec)
+    return latest_version(path)
 
 
 def read_rows(path: Path) -> list[dict[str, Any]]:
@@ -435,6 +508,7 @@ def _write_manifest(
     today: dt.date,
     window_start: str | None,
     content_sha256: str,
+    extra: Mapping[str, Any] | None = None,
 ) -> None:
     manifest = DownloadManifest.from_file(
         source_id=source_id,
@@ -450,6 +524,7 @@ def _write_manifest(
             "window_start": window_start,
             "window_days": spec.window_days,
             "verified_on": today.isoformat(),
+            **(extra or {}),
         },
     )
     manifest = replace(
@@ -479,6 +554,126 @@ class _Recorder:
         return self.fetch(params)
 
 
+def _posicao_das_linhas(
+    spec: OlindaDataset, rows: Sequence[Mapping[str, Any]], today: dt.date
+) -> dt.date:
+    """A data da posição da resposta (``DD/MM/AAAA``, a mesma em todas as linhas).
+
+    Raises:
+        FetchError: Posição ausente, ilegível, diferente entre linhas ou posterior a
+            hoje: a data nomeia o arquivo, então não se adivinha.
+    """
+    campo = spec.posicao or ""
+    valores = {str(r.get(campo)) for r in rows}
+    if len(valores) != 1:
+        raise FetchError(
+            f"{spec.dataset}: a resposta traz {len(valores)} valores de {campo!r} "
+            f"({sorted(valores)[:3]}), esperava um: retrato de uma posição só"
+        )
+    (valor,) = valores
+    try:
+        posicao = dt.datetime.strptime(valor, "%d/%m/%Y").date()
+    except ValueError:
+        raise FetchError(
+            f"{spec.dataset}: {campo!r} ilegível ({valor!r}), esperava DD/MM/AAAA"
+        ) from None
+    if posicao > today:
+        raise FetchError(
+            f"{spec.dataset}: posição {posicao.isoformat()} posterior a hoje "
+            f"({today.isoformat()}); nada foi gravado"
+        )
+    return posicao
+
+
+def _sync_retrato(
+    fetch: PageFetcher,
+    spec: OlindaDataset,
+    pasta: Path,
+    *,
+    today: dt.date,
+    force: bool,
+    page_size: int,
+    source_id: str,
+    producer: str,
+    progress: Callable[[int, int], None] | None,
+) -> SyncOutcome:
+    """Coleta o retrato vigente e o grava no arquivo da data da posição dele.
+
+    Uma consulta só. O arquivo é ``<dataset>_<AAAA-MM-DD>@<hoje>.json`` com a data
+    da posição lida da resposta. Os retratos anteriores ficam como estão. A resposta
+    é comparada com a posição mais recente já guardada (recusa vazio ou menos de 80%
+    das linhas, como nas dimensões); a mesma posição com o mesmo conteúdo só registra
+    a verificação do dia no sidecar da versão vigente.
+    """
+    ultimo = latest_retrato(pasta, spec)
+    if not force and ultimo is not None:
+        if is_frozen(spec, None, ultimo, today) == "verified-today":
+            return SyncOutcome("verified-today", ultimo)
+    if progress is not None:
+        progress(0, 0)
+    try:
+        anterior = read_rows(ultimo) if ultimo is not None else []
+    except (OSError, ValueError, FetchError) as exc:
+        logger.warning("%s ilegível (%s); retrato anterior desconsiderado", ultimo, exc)
+        anterior, force = [], True
+    recorder = _Recorder(fetch)
+    fetched, pages = _fetch_dimension(recorder, page_size)
+    _guard_shrink(spec, None, None, anterior, fetched, force=force)
+    if not fetched:
+        return SyncOutcome("empty", pasta / retrato_filename(spec, today, today))
+    posicao = _posicao_das_linhas(spec, fetched, today)
+    novo = pasta / retrato_filename(spec, posicao, today)
+    recente = data_do_retrato(spec, ultimo) if ultimo is not None else None
+    if recente is not None and posicao < recente:
+        logger.warning(
+            "%s: a fonte voltou à posição %s, anterior à mais recente guardada (%s)",
+            spec.dataset,
+            posicao.isoformat(),
+            recente.isoformat(),
+        )
+    vigente = latest_version(novo)  # a mesma posição, outro carimbo
+    data = serialize_rows(spec, fetched)
+    digest = hashlib.sha256(data).hexdigest()
+    unchanged = (
+        vigente is not None
+        and hashlib.sha256(vigente.read_bytes()).hexdigest() == digest
+    )
+    if unchanged:
+        assert vigente is not None
+        novo = vigente
+    else:
+        _write_atomic(novo, data)
+        if progress is not None:
+            progress(len(data), len(data))
+    url = olinda_url(spec.url, {"$format": "json", **(recorder.first or {})})
+    _write_manifest(
+        novo,
+        spec,
+        url=url,
+        source_id=source_id,
+        producer=producer,
+        rows=fetched,
+        today=today,
+        window_start=None,
+        content_sha256=digest,
+        extra={"posicao": posicao.isoformat()},
+    )
+    status: SyncStatus = (
+        "unchanged" if unchanged else ("updated" if vigente is not None else "created")
+    )
+    logger.info(
+        "%s %s: %s (%d linhas, posição %s)",
+        spec.dataset,
+        novo.name,
+        status,
+        len(fetched),
+        posicao.isoformat(),
+    )
+    return SyncOutcome(
+        status, novo, rows=len(fetched), fetched=len(fetched), pages=pages
+    )
+
+
 def sync_olinda_entry(
     fetch: PageFetcher,
     spec: OlindaDataset,
@@ -499,7 +694,11 @@ def sync_olinda_entry(
         fetch: ``fetch_page(params)`` do conjunto (``olinda_page_fetcher``).
         spec: O conjunto.
         year: O ano da chave; ``None`` para dimensão.
-        path: O JSON de destino: o nome com o carimbo de hoje.
+        path: O JSON de destino: o nome com o carimbo de hoje. No retrato
+            (``MODO_RETRATO``) só vale a pasta: o arquivo gravado leva a data da
+            posição lida da resposta (``retrato_filename``) e vem em
+            ``SyncOutcome.path``; ``previous`` é ignorado (a base é o retrato da
+            posição mais recente).
         previous: A versão vigente de que a coleta parte (``latest_version``). Sem
             ela, ``path`` é a versão vigente se existir. Com conteúdo igual, a
             vigente é mantida e ``path`` não é gravado; com conteúdo novo, ``path``
@@ -521,6 +720,18 @@ def sync_olinda_entry(
         ODataPaginationError: A fonte ignorou o filtro de chave.
     """
     today = today or dt.date.today()
+    if spec.modo == MODO_RETRATO:
+        return _sync_retrato(
+            fetch,
+            spec,
+            path.parent,
+            today=today,
+            force=force,
+            page_size=page_size,
+            source_id=source_id,
+            producer=producer,
+            progress=progress,
+        )
     if previous is None and path.exists():
         previous = path
     vigente = previous if previous is not None and previous.exists() else None

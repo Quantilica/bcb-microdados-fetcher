@@ -79,15 +79,24 @@ def _trimestre_de_data(valor: str) -> str:
     return f"{ano}{(mes - 1) // 3 + 1}"
 
 
-# --- agencias: a dimensão do retrato diário ----------------------------------------
+# --- agencias: o retrato diário, um arquivo por data da posição --------------------
 
 
 @pytest.fixture
 def agencias() -> list[dict[str, Any]]:
-    return _linhas("agencias_amostra.json")
+    return _linhas("agencias_amostra.json")  # posição 23/12/2026
 
 
-def test_agencias_e_uma_consulta_so_sem_filtro_nem_particao(
+def _na_posicao(linhas: list[dict[str, Any]], dia: str) -> list[dict[str, Any]]:
+    """O mesmo cadastro, publicado com outra posição (``DD/MM/AAAA``)."""
+    return [{**r, "Posicao": dia} for r in linhas]
+
+
+def _dias(n: int) -> dt.date:
+    return HOJE + dt.timedelta(days=n)
+
+
+def test_agencias_e_uma_consulta_so_sem_filtro_e_o_nome_leva_a_posicao(
     tmp_path: Path, agencias: list[dict[str, Any]]
 ) -> None:
     fake = FakeOlinda({"Agencias": agencias})
@@ -95,23 +104,27 @@ def test_agencias_e_uma_consulta_so_sem_filtro_nem_particao(
     assert out.status == "created" and out.rows == out.fetched == len(agencias)
     assert out.pages == 1 and fake.pedidos_de_dados() == 1
     assert "$filter" not in fake.urls[-1] and "$skip" not in fake.urls[-1]
-    assert out.path.name == "agencias@20261225.json"
+    # a data do nome é a da posição (23/12), não a do relógio (25/12, que é o carimbo)
+    assert out.path.name == "agencias_2026-12-23@20261225.json"
     manifesto = read_manifest_sidecar(out.path)
     assert manifesto is not None and manifesto.dataset_id == "agencias"
     assert manifesto.metadata["rows"] == len(agencias)
+    assert manifesto.metadata["posicao"] == "2026-12-23"
 
 
-def test_agencias_dia_seguinte_igual_nao_grava_versao_nova(
+def test_agencias_mesma_posicao_em_dois_dias_e_um_arquivo_so(
     tmp_path: Path, agencias: list[dict[str, Any]]
 ) -> None:
     fake = FakeOlinda({"Agencias": agencias})
     primeira = _sync(fake, "agencias", None, tmp_path)
-    amanha = HOJE + dt.timedelta(days=1)
-    segunda = _sync(fake, "agencias", None, tmp_path, hoje=amanha)
+    segunda = _sync(fake, "agencias", None, tmp_path, hoje=_dias(1))
     assert segunda.status == "unchanged" and segunda.path == primeira.path
-    assert _versoes(tmp_path / "agencias") == ["agencias@20261225.json"]
-    # o retrato "do dia" não muda de conteúdo se só a posição não mudou
+    assert _versoes(tmp_path / "agencias") == ["agencias_2026-12-23@20261225.json"]
+    # a verificação do dia fica no sidecar, sem versão nova do bruto
     assert read_manifest_sidecar(primeira.path).metadata["verified_on"] == "2026-12-26"  # type: ignore[union-attr]
+    terceira = _sync(fake, "agencias", None, tmp_path, hoje=_dias(2))
+    assert terceira.status == "unchanged"
+    assert _versoes(tmp_path / "agencias") == ["agencias_2026-12-23@20261225.json"]
 
 
 def test_agencias_mesmo_dia_nao_consulta_de_novo(
@@ -124,19 +137,76 @@ def test_agencias_mesmo_dia_nao_consulta_de_novo(
     assert outra.status == "verified-today" and fake.pedidos_de_dados() == antes
 
 
-def test_agencias_novo_retrato_vira_versao_nova_e_guarda_a_anterior(
+def test_agencias_posicao_nova_e_arquivo_novo_e_o_anterior_fica_intacto(
+    tmp_path: Path, agencias: list[dict[str, Any]]
+) -> None:
+    fake = FakeOlinda({"Agencias": agencias})
+    primeira = _sync(fake, "agencias", None, tmp_path)
+    bytes_antes = primeira.path.read_bytes()
+    fake.conjuntos["Agencias"] = _na_posicao(agencias, "24/12/2026")
+    out = _sync(fake, "agencias", None, tmp_path, hoje=_dias(1))
+    assert out.status == "created" and out.rows == len(agencias)
+    assert out.path.name == "agencias_2026-12-24@20261226.json"
+    assert _versoes(tmp_path / "agencias") == [
+        "agencias_2026-12-23@20261225.json",
+        "agencias_2026-12-24@20261226.json",
+    ]
+    assert primeira.path.read_bytes() == bytes_antes
+
+
+def test_agencias_republicacao_da_mesma_posicao_com_outro_conteudo_e_versao_nova(
     tmp_path: Path, agencias: list[dict[str, Any]]
 ) -> None:
     fake = FakeOlinda({"Agencias": agencias})
     _sync(fake, "agencias", None, tmp_path)
-    nova = {**agencias[0], "CnpjSequencial": "9999", "Posicao": "24/12/2026"}
-    fake.conjuntos["Agencias"] = [*fake.conjuntos["Agencias"], nova]
-    out = _sync(fake, "agencias", None, tmp_path, hoje=HOJE + dt.timedelta(days=1))
+    nova = {**agencias[0], "CnpjSequencial": "9999"}  # mesma posição, uma linha a mais
+    fake.conjuntos["Agencias"] = [*agencias, nova]
+    out = _sync(fake, "agencias", None, tmp_path, hoje=_dias(1))
     assert out.status == "updated" and out.rows == len(agencias) + 1
     assert _versoes(tmp_path / "agencias") == [
-        "agencias@20261225.json",
-        "agencias@20261226.json",
+        "agencias_2026-12-23@20261225.json",
+        "agencias_2026-12-23@20261226.json",
     ]
+    # a versão vigente da posição é a de maior carimbo
+    vigente = odata_sync.latest_retrato(tmp_path / "agencias", DATASETS["agencias"])
+    assert vigente == out.path
+    # e a mesma republicação no mesmo dia reescreve a versão do dia, sem outra
+    fake.conjuntos["Agencias"] = [*agencias, nova, {**nova, "CnpjSequencial": "9998"}]
+    de_novo = _sync(fake, "agencias", None, tmp_path, hoje=_dias(1), force=True)
+    assert de_novo.status == "updated" and de_novo.path == out.path
+    assert len(_versoes(tmp_path / "agencias")) == 2
+
+
+def test_agencias_dia_sem_coleta_e_lacuna_e_nao_erro(
+    tmp_path: Path, agencias: list[dict[str, Any]]
+) -> None:
+    fake = FakeOlinda({"Agencias": agencias})
+    _sync(fake, "agencias", None, tmp_path)  # 25/12: posição 23
+    fake.conjuntos["Agencias"] = _na_posicao(agencias, "28/12/2026")
+    out = _sync(fake, "agencias", None, tmp_path, hoje=_dias(3))  # 28/12: pulou 24-27
+    assert out.status == "created"
+    assert _versoes(tmp_path / "agencias") == [
+        "agencias_2026-12-23@20261225.json",
+        "agencias_2026-12-28@20261228.json",
+    ]
+
+
+def test_agencias_virada_de_mes_e_de_ano_tem_arquivo_por_posicao(
+    tmp_path: Path, agencias: list[dict[str, Any]]
+) -> None:
+    fake = FakeOlinda({"Agencias": _na_posicao(agencias, "31/12/2026")})
+    _sync(fake, "agencias", None, tmp_path, hoje=dt.date(2027, 1, 2))
+    fake.conjuntos["Agencias"] = _na_posicao(agencias, "01/01/2027")
+    out = _sync(fake, "agencias", None, tmp_path, hoje=dt.date(2027, 1, 3))
+    assert out.status == "created"
+    assert _versoes(tmp_path / "agencias") == [
+        "agencias_2026-12-31@20270102.json",
+        "agencias_2027-01-01@20270103.json",
+    ]
+    # a posição mais recente atravessa a virada de ano (comparação por data)
+    assert odata_sync.latest_retrato(tmp_path / "agencias", DATASETS["agencias"]) == (
+        out.path
+    )
 
 
 def test_agencias_retrato_que_encolhe_demais_e_recusado(
@@ -145,9 +215,57 @@ def test_agencias_retrato_que_encolhe_demais_e_recusado(
     muitas = [{**agencias[0], "CnpjSequencial": f"{i:04d}"} for i in range(100)]
     fake = FakeOlinda({"Agencias": muitas})
     _sync(fake, "agencias", None, tmp_path)
-    fake.conjuntos["Agencias"] = muitas[:50]
+    fake.conjuntos["Agencias"] = _na_posicao(muitas[:50], "24/12/2026")
     with pytest.raises(FetchError, match="o arquivo foi mantido"):
-        _sync(fake, "agencias", None, tmp_path, hoje=HOJE + dt.timedelta(days=1))
+        _sync(fake, "agencias", None, tmp_path, hoje=_dias(1))
+    assert _versoes(tmp_path / "agencias") == ["agencias_2026-12-23@20261225.json"]
+
+
+@pytest.mark.parametrize(
+    ("mexer", "msg"),
+    [
+        (lambda ls: [*ls[:-1], {**ls[-1], "Posicao": "22/12/2026"}], "um: retrato"),
+        (lambda ls: _na_posicao(ls, "2026-12-23"), "ilegível"),
+        (lambda ls: _na_posicao(ls, "26/12/2026"), "posterior a hoje"),
+        (
+            lambda ls: [{k: v for k, v in r.items() if k != "Posicao"} for r in ls],
+            "ilegível",
+        ),
+    ],
+)
+def test_agencias_posicao_ausente_mista_ilegivel_ou_futura_nao_grava_nada(
+    tmp_path: Path, agencias: list[dict[str, Any]], mexer: Any, msg: str
+) -> None:
+    fake = FakeOlinda({"Agencias": mexer(agencias)})
+    with pytest.raises(FetchError, match=msg):
+        _sync(fake, "agencias", None, tmp_path)
+    assert _versoes(tmp_path / "agencias") == []
+
+
+def test_agencias_fonte_que_volta_a_posicao_antiga_guarda_com_aviso(
+    tmp_path: Path, agencias: list[dict[str, Any]], caplog: pytest.LogCaptureFixture
+) -> None:
+    fake = FakeOlinda({"Agencias": _na_posicao(agencias, "24/12/2026")})
+    _sync(fake, "agencias", None, tmp_path)
+    fake.conjuntos["Agencias"] = agencias  # 23/12, anterior à guardada
+    with caplog.at_level("WARNING"):
+        out = _sync(fake, "agencias", None, tmp_path, hoje=_dias(1))
+    assert out.status == "created" and "anterior à mais recente" in caplog.text
+    assert len(_versoes(tmp_path / "agencias")) == 2
+
+
+def test_agencias_o_nome_antigo_do_ensaio_nao_conta_como_retrato(
+    tmp_path: Path, agencias: list[dict[str, Any]]
+) -> None:
+    pasta = tmp_path / "agencias"
+    pasta.mkdir()
+    (pasta / "agencias@20261225.json").write_bytes(
+        serialize_rows(DATASETS["agencias"], agencias)
+    )
+    assert odata_sync.latest_retrato(pasta, DATASETS["agencias"]) is None
+    fake = FakeOlinda({"Agencias": agencias})
+    out = _sync(fake, "agencias", None, tmp_path)
+    assert out.status == "created"  # o antigo não é a base de comparação
 
 
 # --- pagamentos: funções com piso de período ------------------------------------------

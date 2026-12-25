@@ -2,7 +2,10 @@
   "fonte": "bcb-microdados",
   "dataset": "agencias",
   "gerado_em": "2026-12-25T04:02:21+00:00",
-  "particoes": [],
+  "particoes": [
+    "ano",
+    "mes"
+  ],
   "colunas": [
     {
       "nome": "cnpj_basico",

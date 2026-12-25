@@ -18,13 +18,13 @@ from quantilica.core.sync import FreshnessPolicy
 
 from .catalog import GROUP_ALIASES, GROUPS, group_failures, list_datasets, resolve_group
 from .client import bcb_client, olinda_page_fetcher
-from .constants import OLINDA_ODATA_DATASETS
+from .constants import MODO_RETRATO, OLINDA_ODATA_DATASETS
 from .geracao import manter_geracao_vigente, versao_vigente_anterior
 from .odata_sync import (
     OLINDA_ODATA_PROTOCOL,
     is_frozen,
-    latest_version,
     sync_olinda_entry,
+    vigente_da_entrada,
 )
 from .storage import DataRepository
 
@@ -143,14 +143,21 @@ class BcbMicrodadosApp(FetcherApp):
     def _check_odata(self, entry: dict[str, Any], output_dir: Path) -> CheckPlanItem:
         spec = OLINDA_ODATA_DATASETS[str(entry["base_id"])]
         novo = self.path_builder(output_dir, entry, self.hoje())
-        # o vigente é a versão mais recente (outro carimbo); sem nenhuma, a de hoje
-        local = latest_version(novo) or novo
+        # o vigente é a versão mais recente (outro carimbo); sem nenhuma, a de hoje.
+        # Retrato: o da posição mais recente (o nome da posição de hoje só se conhece
+        # depois da consulta); dia sem posição nova não é lacuna nem erro do check.
+        local = vigente_da_entrada(spec, novo) or novo
         motivo = is_frozen(spec, entry.get("year"), local, self.hoje())
         if motivo is not None:
             action, reason = "skip-up-to-date", MOTIVOS_ODATA.get(motivo, motivo)
         else:
             action = "download"
-            reason = "not-present" if not local.exists() else "janela-de-rebaixa"
+            if not local.exists():
+                reason = "not-present"
+            elif spec.modo == MODO_RETRATO:
+                reason = "consulta-diaria"
+            else:
+                reason = "janela-de-rebaixa"
         year = entry.get("year")
         return CheckPlanItem(
             dataset=str(entry.get("group") or entry.get("id")),
@@ -191,7 +198,7 @@ class BcbMicrodadosApp(FetcherApp):
             spec,
             entry.get("year"),
             path,
-            previous=latest_version(path),
+            previous=vigente_da_entrada(spec, path),
             today=self.hoje(),
             force=force,
             source_id=self.source_id,

@@ -49,7 +49,8 @@ quantilica bcb-microdados sync -o /data/bcb-microdados
 quantilica bcb-microdados sync expectativas juros -o /data/bcb-microdados
 quantilica bcb-microdados sync expectativas-selic juros-mensal -o /data/bcb-microdados
 
-# Agências (retrato diário), meios de pagamento (12 conjuntos, apelido `pagamentos`) e
+# Agências (um retrato por data da posição, acumulado: a fonte não guarda histórico, então
+# um dia sem coleta fica sem retrato), meios de pagamento (12 conjuntos, apelido `pagamentos`) e
 # crédito rural por município (3 conjuntos, apelido `sicor`). O SICOR tem um
 # arquivo por ano e conjunto desde 2013 (2025: 118, 190 e 204 MB de JSON; uns 6 a 7 GB
 # no total) e a fonte leva de 5 a 15 s por mês pedido: a primeira coleta é longa.

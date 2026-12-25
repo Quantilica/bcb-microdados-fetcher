@@ -19,12 +19,13 @@ from quantilica.analytics.lake import check_dataset
 
 from bcb_microdados_fetcher.constants import (
     AGENCIAS_DATASETS,
+    MODO_RETRATO,
     OLINDA_ODATA_DATASETS,
     PAGAMENTOS_DATASETS,
     SICOR_DATASETS,
 )
 from bcb_microdados_fetcher.lake import contrato, converter
-from bcb_microdados_fetcher.odata_sync import serialize_rows
+from bcb_microdados_fetcher.odata_sync import retrato_filename, serialize_rows
 
 FIX = Path(__file__).parent / "fixtures" / "olinda" / "grupos_novos"
 NOVOS = [d.dataset for d in (*AGENCIAS_DATASETS, *PAGAMENTOS_DATASETS, *SICOR_DATASETS)]
@@ -37,6 +38,8 @@ def _linhas(dataset: str) -> list[dict[str, Any]]:
 
 def _nome(dataset: str) -> str:
     spec = OLINDA_ODATA_DATASETS[dataset]
+    if spec.modo == MODO_RETRATO:  # o retrato leva a data da posição (23/12/2026)
+        return retrato_filename(spec, dt.date(2026, 12, 23), dt.date(2026, 12, 25))
     base = dataset if spec.key is None else f"{dataset}_{ANO}"
     return f"{base}@20261225.json"
 
@@ -80,7 +83,10 @@ def test_converte_os_16_datasets_com_a_contagem_de_linhas_do_bruto(
         spec = OLINDA_ODATA_DATASETS[dataset]
         arquivo = _parquet(lake, dataset)
         assert pq.read_metadata(arquivo).num_rows == len(_linhas(dataset)), dataset
-        assert ("ano=2025" in arquivo.parts) == (spec.key is not None), dataset
+        if spec.modo == MODO_RETRATO:  # ano e mês da posição (2026-12-23)
+            assert {"ano=2026", "mes=12"} <= set(arquivo.parts), dataset
+        else:
+            assert ("ano=2025" in arquivo.parts) == (spec.key is not None), dataset
         assert not check_dataset(lake / "bcb-microdados" / dataset), dataset
 
 
@@ -167,17 +173,18 @@ def test_segunda_conversao_pula_tudo_e_uma_versao_nova_reconverte(
     _converter(raw, lake)
     de_novo = _converter(raw, lake)
     assert de_novo.converted == 0 and de_novo.skipped == 16 and de_novo.errors == []
-    # dia seguinte sem mudança: o sync não grava versão nova e o lake não reconverte
-    # agências muda: versão nova do retrato, a dimensão é regravada
+    # uma posição nova é outro arquivo do bruto e outro Parquet; o de antes não muda
     spec = OLINDA_ODATA_DATASETS["agencias"]
     linhas = _linhas("agencias")
-    nova = {**linhas[0], "CnpjSequencial": "9999", "Posicao": "24/12/2026"}
-    (raw / "agencias" / "agencias@20261226.json").write_bytes(
-        serialize_rows(spec, [*linhas, nova])
-    )
+    antes = _parquet(lake, "agencias")
+    mtime = antes.stat().st_mtime_ns
+    dia = [{**r, "Posicao": "24/12/2026"} for r in linhas]
+    nome = retrato_filename(spec, dt.date(2026, 12, 24), dt.date(2026, 12, 26))
+    (raw / "agencias" / nome).write_bytes(serialize_rows(spec, dia))
     depois = _converter(raw, lake)
-    assert depois.converted == 1 and depois.skipped == 15 and depois.errors == []
-    assert pq.read_metadata(_parquet(lake, "agencias")).num_rows == len(linhas) + 1
+    assert depois.converted == 1 and depois.skipped == 16 and depois.errors == []
+    assert antes.stat().st_mtime_ns == mtime
+    assert len(list((lake / "bcb-microdados" / "agencias").rglob("*.parquet"))) == 2
 
 
 def test_valor_que_nao_e_numero_derruba_so_o_arquivo_com_a_coluna(

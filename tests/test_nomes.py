@@ -23,6 +23,7 @@ from bcb_microdados_fetcher.constants import (  # noqa: E402
     JUROS_DATASETS,
     MODO_ANO_MES,
     MODO_FUNCAO,
+    MODO_RETRATO,
     OLINDA_ODATA_DATASETS,
     OlindaDataset,
 )
@@ -31,7 +32,10 @@ from bcb_microdados_fetcher.lake import (  # noqa: E402
     contrato,
     converter,
 )
-from bcb_microdados_fetcher.odata_sync import serialize_rows  # noqa: E402
+from bcb_microdados_fetcher.odata_sync import (  # noqa: E402
+    retrato_filename,
+    serialize_rows,
+)
 from bcb_microdados_fetcher.storage import DataRepository  # noqa: E402
 
 SOURCE_ID = "bcb-microdados"
@@ -126,7 +130,10 @@ def test_conversor_grava_exatamente_o_que_declara(tmp_path: Path) -> None:
         nome = spec.dataset + ("" if spec.key is None else "_2026")
         pasta = raw / spec.dataset
         pasta.mkdir(parents=True)
-        (pasta / f"{nome}@20261209.json").write_bytes(serialize_rows(spec, [linha]))
+        arquivo = f"{nome}@20261209.json"
+        if spec.modo == MODO_RETRATO:  # data da posição (02/01/2026) no nome
+            arquivo = retrato_filename(spec, dt.date(2026, 1, 2), dt.date(2026, 12, 9))
+        (pasta / arquivo).write_bytes(serialize_rows(spec, [linha]))
     lake = tmp_path / "lake"
     res = converter.convert(raw, lake, datasets=list(ODATA_DATASETS))
     assert res.errors == [] and res.converted == 33

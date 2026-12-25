@@ -1,6 +1,6 @@
 # Contrato de colunas do dataset bcb-microdados/agencias (retrato diário das agências bancárias).
 # Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades Agencias do serviço Olinda
-# Informes_Agencias v1 e o Parquet tipado que o conversor grava (um arquivo só, sem partição: a posição vigente).
+# Informes_Agencias v1 e o Parquet tipado que o conversor grava (um Parquet por data da posição, em ano=/mes=, acumulado).
 # O JSON traz tudo como texto, com datas DD/MM/AAAA e texto vazio onde não há valor (que vira nulo).
 # Falha de cast derruba o arquivo (max_invalid_frac = 0).
 
@@ -141,4 +141,4 @@ tipo = "date"
 formato = "dmy"
 obrigatoria = true
 chave_cruzamento = true
-descricao = "Data do retrato: a posição que a fonte publica nesta consulta (todas as linhas do arquivo têm a mesma). Chega com dois dias de atraso, em média."
+descricao = "Data da posição do retrato: a que a fonte publica na consulta (todas as linhas do arquivo têm a mesma, igual à data do nome do arquivo e à partição ano/mes). O lake acumula um retrato por data coletada; chega com um a dois dias de atraso."

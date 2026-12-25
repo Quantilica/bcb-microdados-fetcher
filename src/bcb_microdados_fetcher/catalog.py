@@ -16,7 +16,9 @@
   por entrada, do primeiro ano com dados até o corrente) e a descoberta só confere o
   documento do serviço (os conjuntos esperados existem, e os novos são avisados).
 - **Agências, meios de pagamento e SICOR**: também conjuntos do Olinda, no mesmo
-  catálogo estático. ``agencias`` é dimensão (retrato diário, uma consulta);
+  catálogo estático. ``agencias`` é o retrato diário (uma consulta, uma entrada; o
+  fetcher acumula um arquivo do bruto e uma partição do lake por data da posição,
+  ``constants.MODO_RETRATO``);
   ``pagamentos-*`` (12 funções com parâmetro "a partir de") e ``sicor-*`` (três
   conjuntos municipais, um mês por consulta) têm um arquivo por ano (ver
   ``constants.MODO_*``). ``pagamentos`` e ``sicor`` são apelidos de grupo.

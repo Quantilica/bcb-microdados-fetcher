@@ -45,6 +45,9 @@ class DataRepository(BaseDataRepository):
         # Conjuntos OData do Olinda (Focus, juros): ``<pasta>_<AAAA>@<carimbo>.json``,
         # um por ano da chave de data, ou ``<pasta>@<carimbo>.json`` na dimensão. O
         # carimbo é o dia da coleta que mudou o arquivo (``odata_sync.latest_version``).
+        # O retrato (``agencias``) cai neste ramo só como caminho provisório: o arquivo
+        # leva a data da posição lida da resposta (``agencias_AAAA-MM-DD@<carimbo>``,
+        # ``odata_sync.retrato_filename``) e só se conhece depois da consulta.
         if year is None:
             filename = stamp_filename(base_id, ext, timestamp)
         elif month is not None:

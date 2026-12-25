@@ -14,6 +14,7 @@ da tolerância do contrato.
 from __future__ import annotations
 
 import codecs
+import datetime as dt
 import glob
 import json
 import logging
@@ -68,6 +69,7 @@ from . import __version__
 from .constants import (
     COSIF_SEGMENTOS,
     ESTBAN_DATASETS,
+    MODO_RETRATO,
     OLINDA_ODATA_DATASETS,
     PIX_DATASET,
     SCR_DATASET,
@@ -76,7 +78,7 @@ from .constants import (
     OlindaDataset,
     moeda_for_date,
 )
-from .odata_sync import read_rows
+from .odata_sync import data_do_retrato, read_rows
 
 #: datasets dos conjuntos OData do Olinda (Focus, juros, agências, meios de pagamento e
 #: SICOR), um por conjunto. A
@@ -625,6 +627,33 @@ def _odata_do_arquivo(raw_file: Path) -> tuple[OlindaDataset, int | None] | None
     return (spec, int(m[1])) if m else None
 
 
+#: partição do retrato: um Parquet por arquivo de posição, em ``ano=``/``mes=`` da data
+#: da posição (o ``LakeWriter`` particiona pelo arquivo, nunca pelo valor da linha).
+RETRATO_PARTITION_KEYS = ["ano", "mes"]
+
+
+def _read_retrato(path: Path, spec: OlindaDataset, posicao: dt.date) -> pl.DataFrame:
+    """Lê o JSON de um retrato, sem tirar coluna: ``Posicao`` vira ``data_posicao``.
+
+    Raises:
+        ValueError: sem linhas, ou com linha de posição diferente da do nome.
+    """
+    rows = read_rows(path)
+    if not rows:
+        raise ValueError("JSON do Olinda sem linhas em 'value'")
+    df = pl.DataFrame(rows, infer_schema_length=None)
+    campo = spec.posicao or ""
+    if campo not in df.columns:
+        raise ValueError(f"{path.name}: sem a coluna da posição {campo!r}")
+    valores = df[campo].cast(pl.String).unique().to_list()
+    esperado = posicao.strftime("%d/%m/%Y")
+    if valores != [esperado]:
+        raise ValueError(
+            f"{path.name}: posição {sorted(map(str, valores))} em arquivo de {esperado}"
+        )
+    return df
+
+
 def _ano_da_chave(valor: Any) -> int:
     """Ano de uma chave ``AAAA-MM-DD`` ou ``AAAA-MM`` (texto) ou de uma data."""
     return int(valor[:4]) if isinstance(valor, str) else int(valor.year)
@@ -687,6 +716,9 @@ def _dataset_do_bruto(raw_file: Path) -> str | None:
     fname = raw_file.name.lower()
     parent = raw_file.parent.name.lower()
     if parent in OLINDA_ODATA_DATASETS:
+        spec = OLINDA_ODATA_DATASETS[parent]
+        if spec.modo == MODO_RETRATO:
+            return spec.dataset if data_do_retrato(spec, raw_file) else None
         achado = _odata_do_arquivo(raw_file)
         return achado[0].dataset if achado else None
     if parent in OLINDA_DATASETS or parent in ESTBAN_DATASETS:
@@ -859,7 +891,11 @@ class BcbMicrodadosLakeConverter:
                 )
         for odata_ds in ODATA_DATASETS:
             if odata_ds in target_datasets:
-                keys = [] if OLINDA_ODATA_DATASETS[odata_ds].key is None else ["ano"]
+                spec_ds = OLINDA_ODATA_DATASETS[odata_ds]
+                if spec_ds.modo == MODO_RETRATO:
+                    keys = list(RETRATO_PARTITION_KEYS)
+                else:
+                    keys = [] if spec_ds.key is None else ["ano"]
                 writers[odata_ds] = LakeWriter(
                     lake_path / self.source_id / odata_ds,
                     DatasetDescriptor(
@@ -997,10 +1033,64 @@ class BcbMicrodadosLakeConverter:
             res.converted += 1
             _avisar(res, raw_file.name, written.cast_nulls)
 
+    def _convert_retrato(
+        self,
+        raw_file: Path,
+        spec: OlindaDataset,
+        writers: dict[str, LakeWriter],
+        res: ConvertResult,
+    ) -> None:
+        """Converte o JSON de um retrato (uma posição) para a partição da data dela.
+
+        Um Parquet por arquivo de posição, em ``ano=AAAA/mes=MM``; o retrato de outro
+        dia é outro arquivo e não é tocado. ``data_posicao`` (``date``) vem da coluna
+        ``Posicao`` das linhas, que precisa ser a data do nome do arquivo.
+        """
+        writer = writers.get(spec.dataset)
+        if writer is None:  # dataset fora desta tarefa
+            return
+        posicao = data_do_retrato(spec, raw_file)
+        if posicao is None:
+            res.errors.append(
+                f"Erro ao converter {spec.dataset} {raw_file.name}: nome fora do "
+                f"padrão {spec.dataset}_AAAA-MM-DD@AAAAMMDD.json (a data é a da "
+                f"posição, coluna {spec.posicao}); retrato do formato antigo precisa "
+                "ser renomeado, ver a página do dataset"
+            )
+            return
+        partitions = {"ano": posicao.year, "mes": posicao.month}
+        tipado = contrato(spec.dataset)
+        try:
+            if writer.is_current(raw_file, partitions=partitions, contract=tipado):
+                res.skipped += 1
+                return
+            df = _read_retrato(raw_file, spec, posicao)
+            written = writer.write_polars(
+                df,
+                src=raw_file,
+                partitions=partitions,
+                contract=tipado,
+                converter=_CONVERTER,
+            )
+        except Exception as exc:
+            res.errors.append(
+                f"Erro ao converter {spec.dataset} {raw_file.name}: {_uma_linha(exc)}"
+            )
+            return
+        if written.status == "skipped":
+            res.skipped += 1
+        else:
+            res.converted += 1
+            _avisar(res, raw_file.name, written.cast_nulls)
+
     def _convert_odata(
         self, raw_file: Path, writers: dict[str, LakeWriter], res: ConvertResult
     ) -> None:
         """Converte o JSON de um ano de um conjunto do Focus ou das taxas de juros."""
+        spec_retrato = OLINDA_ODATA_DATASETS[raw_file.parent.name.lower()]
+        if spec_retrato.modo == MODO_RETRATO:
+            self._convert_retrato(raw_file, spec_retrato, writers, res)
+            return
         achado = _odata_do_arquivo(raw_file)
         if achado is None:
             logger.warning("%s: nome fora do padrão do grupo; ignorado", raw_file)

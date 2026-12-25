@@ -158,3 +158,35 @@ def test_agencias_e_dimensao_e_nao_ganha_ano_na_virada() -> None:
     for hoje in (D(2026, 12, 31), D(2027, 1, 1), D(2028, 2, 1)):
         (entrada,) = catalog._build_odata_entries("agencias", today=hoje)
         assert entrada.id == "agencias" and entrada.year is None
+
+
+def test_agencias_retrato_atravessa_a_virada_de_mes_e_de_ano(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """A entrada do catálogo é uma só; o ano e o mês vêm da posição, não do relógio."""
+    from bcb_microdados_fetcher.constants import OLINDA_ODATA_DATASETS
+    from bcb_microdados_fetcher.odata_sync import (
+        data_do_retrato,
+        latest_retrato,
+        retrato_filename,
+    )
+
+    spec = OLINDA_ODATA_DATASETS["agencias"]
+    for hoje in (D(2026, 12, 31), D(2027, 1, 1), D(2027, 1, 31), D(2028, 2, 1)):
+        (entrada,) = catalog._build_odata_entries("agencias", today=hoje)
+        assert entrada.id == "agencias" and entrada.year is None
+    pasta = tmp_path / "agencias"
+    pasta.mkdir()
+    # posição de 31/12 coletada em janeiro: o ano do nome é o da posição
+    nomes = [
+        retrato_filename(spec, D(2026, 11, 30), D(2026, 12, 2)),
+        retrato_filename(spec, D(2026, 12, 31), D(2027, 1, 2)),
+        retrato_filename(spec, D(2027, 1, 1), D(2027, 1, 3)),
+        retrato_filename(spec, D(2027, 2, 1), D(2027, 2, 3)),
+    ]
+    assert nomes[1] == "agencias_2026-12-31@20270102.json"
+    for nome in nomes[:3]:
+        (pasta / nome).write_text("{}")
+        assert data_do_retrato(spec, pasta / nome) is not None
+    # a mais recente é a de maior data de posição, e não a de maior carimbo de nome
+    assert latest_retrato(pasta, spec) == pasta / nomes[2]
+    (pasta / nomes[3]).write_text("{}")
+    assert latest_retrato(pasta, spec) == pasta / nomes[3]

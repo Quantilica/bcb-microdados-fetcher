@@ -152,9 +152,14 @@ JANELA_REBAIXA_DIAS = 14
 #: - ``MODO_ANO_MES``: conjunto de entidades sem coluna de data: o período são duas
 #:   colunas de texto, ano (``key``) e mês (``month_key``). Cada mês é uma consulta
 #:   (``$filter`` por ano e mês, até ``$top`` linhas); sem ``$skip``, que dá 500.
+#: - ``MODO_RETRATO``: conjunto que só publica a posição vigente (um retrato por dia,
+#:   com a data na própria linha, ``posicao``) e não guarda histórico. Uma consulta só,
+#:   sem filtro; o arquivo do bruto é **um por data da posição** (a data vem da
+#:   resposta, não do relógio) e o lake acumula um retrato por data.
 MODO_CHAVE = "chave"
 MODO_FUNCAO = "funcao"
 MODO_ANO_MES = "ano-mes"
+MODO_RETRATO = "retrato"
 
 
 @dataclass(frozen=True)
@@ -178,7 +183,10 @@ class OlindaDataset:
     ``key`` é o ano e ``month_key`` o mês (``window_days`` vira janela de rebaixa em
     meses, contada pelo último mês guardado). ``freeze_days`` é o prazo, depois de 31
     de dezembro, para congelar o ano (padrão: ``window_days``): dado que a fonte
-    publica com defasagem (trimestral) precisa de prazo maior do que a janela.
+    publica com defasagem (trimestral) precisa de prazo maior do que a janela. Em
+    ``MODO_RETRATO``, ``posicao`` é a coluna da fonte com a data do retrato
+    (``DD/MM/AAAA``, igual em todas as linhas da resposta) e ``key`` fica ``None``
+    (não há filtro nem paginação).
     """
 
     dataset: str
@@ -195,6 +203,7 @@ class OlindaDataset:
     param_start: str | None = None
     month_key: str | None = None
     freeze_days: int | None = None
+    posicao: str | None = None
 
     @property
     def group(self) -> str:
@@ -364,9 +373,9 @@ JUROS_DATASETS: tuple[OlindaDataset, ...] = (
 
 # Retrato diário das agências (``Informes_Agencias`` v1): o BCB só publica a posição
 # vigente (``Posicao``, a data do retrato, hoje com dois dias de atraso); ``$filter``
-# por outra data volta vazio. É dimensão como as do Focus e dos juros: uma consulta
-# só, sem partição, uma versão nova do bruto quando o conteúdo muda. Sondado em
-# 2026-12-25: 13.409 linhas, 5,9 MB, uma resposta.
+# por outra data volta vazio. Uma consulta só; o fetcher acumula um retrato por data
+# da posição (``MODO_RETRATO``): um arquivo do bruto por posição, uma partição
+# ``ano``/``mes`` no lake. Sondado em 2026-12-25: 13.409 linhas, 5,9 MB, uma resposta.
 AGENCIAS_DATASET = "agencias"
 AGENCIAS_DATASETS: tuple[OlindaDataset, ...] = (
     OlindaDataset(
@@ -374,6 +383,8 @@ AGENCIAS_DATASETS: tuple[OlindaDataset, ...] = (
         service_url=AGENCIAS_URL,
         entity_set="Agencias",
         name="Agências bancárias — retrato diário (Informes_Agencias)",
+        modo=MODO_RETRATO,
+        posicao="Posicao",
     ),
 )
 
