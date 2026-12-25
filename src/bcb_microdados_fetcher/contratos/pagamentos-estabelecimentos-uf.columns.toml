@@ -1,0 +1,54 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-estabelecimentos-uf (estabelecimentos por UF e forma de captura).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função INFRESTADA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-estabelecimentos-uf"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["UFEstabelecimento"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Sigla da UF do estabelecimento (as 27, mais um valor para os sem UF)."
+
+[[coluna]]
+nome = "quantidade_estabelecimentos_total"
+nome_na_fonte = ["qtdEstabTotal"]
+tipo = "int64"
+unidade = "estabelecimentos"
+descricao = "Estabelecimentos no total."
+
+[[coluna]]
+nome = "quantidade_estabelecimentos_captura_manual"
+nome_na_fonte = ["qtdEstabCapturaManual"]
+tipo = "int64"
+unidade = "estabelecimentos"
+descricao = "Estabelecimentos com captura manual. Sempre nulo no acervo coletado (a fonte não preenche)."
+
+[[coluna]]
+nome = "quantidade_estabelecimentos_captura_eletronica"
+nome_na_fonte = ["qtdEstabCapturaEletronica"]
+tipo = "int64"
+unidade = "estabelecimentos"
+descricao = "Estabelecimentos com captura eletrônica (POS)."
+
+[[coluna]]
+nome = "quantidade_estabelecimentos_captura_remota"
+nome_na_fonte = ["qtdEstabCapturaRemota"]
+tipo = "int64"
+unidade = "estabelecimentos"
+descricao = "Estabelecimentos com captura remota (comércio eletrônico, aplicativos)."

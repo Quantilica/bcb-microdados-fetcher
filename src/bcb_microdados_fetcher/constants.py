@@ -124,18 +124,42 @@ SCR_SUBREGIAO_START = (2006, 1)
 OLINDA_HOST = "olinda.bcb.gov.br"
 EXPECTATIVAS_URL = OLINDA_BASE + "/Expectativas/versao/v1/odata"
 TAXA_JUROS_URL = OLINDA_BASE + "/taxaJuros/versao/v2/odata"
+AGENCIAS_URL = OLINDA_BASE + "/Informes_Agencias/versao/v1/odata"
+PAGAMENTOS_URL = OLINDA_BASE + "/MPV_DadosAbertos/versao/v1/odata"
+SICOR_URL = OLINDA_BASE + "/SICOR/versao/v2/odata"
 
 #: Tamanho da página dos conjuntos de entidades (``$top``): o Olinda aceita 100 mil,
 #: mas 20 mil linhas por página mantêm a resposta em poucos segundos.
 OLINDA_PAGE_SIZE = 20_000
+#: Linhas que uma consulta sem paginação pede (``$top``): o máximo que o Olinda aceita
+#: nas funções dos meios de pagamento e nos meses do SICOR (acima disso o SICOR dá 500).
+#: Resposta com tantas linhas é tratada como truncada.
+OLINDA_CONSULTA_MAXIMA = 100_000
 #: Janela de rebaixa do sync incremental: os últimos 14 dias antes da última data
 #: já guardada voltam a ser baixados a cada execução (revisões retroativas).
 JANELA_REBAIXA_DIAS = 14
 
 
+#: Modos de leitura de um conjunto do Olinda (``OlindaDataset.modo``).
+#:
+#: - ``MODO_CHAVE``: conjunto de entidades com coluna de data (``key``); pagina por
+#:   intervalo da chave. Sem ``key`` é a dimensão: baixada inteira, numa só consulta.
+#: - ``MODO_FUNCAO``: função OData com um parâmetro "a partir de" (``param``) que a
+#:   fonte trata como piso do período (``@trimestre='20141'`` devolve do 1º trimestre
+#:   de 2014 em diante, em ordem que varia por função) e que **recusa** ``$filter``,
+#:   ``$orderby`` e ``$skip`` com 500 (serviço de meios de pagamento). O ano se pede
+#:   pelo piso e o que sobra de anos seguintes é descartado.
+#: - ``MODO_ANO_MES``: conjunto de entidades sem coluna de data: o período são duas
+#:   colunas de texto, ano (``key``) e mês (``month_key``). Cada mês é uma consulta
+#:   (``$filter`` por ano e mês, até ``$top`` linhas); sem ``$skip``, que dá 500.
+MODO_CHAVE = "chave"
+MODO_FUNCAO = "funcao"
+MODO_ANO_MES = "ano-mes"
+
+
 @dataclass(frozen=True)
 class OlindaDataset:
-    """Um conjunto de entidades OData do Olinda que vira um dataset do lake.
+    """Um conjunto OData do Olinda que vira um dataset do lake.
 
     O ``dataset`` é o nome único do conjunto: grupo do catálogo, pasta do bruto e
     dataset do lake (``expectativas-selic``).
@@ -147,6 +171,14 @@ class OlindaDataset:
     ``window_days`` é a janela de rebaixa do ano corrente; ``None`` rebaixa o ano
     inteiro a cada execução (conjuntos pequenos). ``monthly_key`` diz que ``key`` é
     ``AAAA-MM`` (e não ``AAAA-MM-DD``).
+
+    ``modo`` diz como o ano se consulta (ver ``MODO_*``). Em ``MODO_FUNCAO``,
+    ``entity_set`` é o nome da função, ``param`` o do seu parâmetro e ``param_start``
+    o texto do piso do ano (``"{year}1"``: primeiro trimestre). Em ``MODO_ANO_MES``,
+    ``key`` é o ano e ``month_key`` o mês (``window_days`` vira janela de rebaixa em
+    meses, contada pelo último mês guardado). ``freeze_days`` é o prazo, depois de 31
+    de dezembro, para congelar o ano (padrão: ``window_days``): dado que a fonte
+    publica com defasagem (trimestral) precisa de prazo maior do que a janela.
     """
 
     dataset: str
@@ -158,6 +190,11 @@ class OlindaDataset:
     start_year: int | None = None
     window_days: int | None = JANELA_REBAIXA_DIAS
     monthly_key: bool = False
+    modo: str = MODO_CHAVE
+    param: str | None = None
+    param_start: str | None = None
+    month_key: str | None = None
+    freeze_days: int | None = None
 
     @property
     def group(self) -> str:
@@ -166,7 +203,9 @@ class OlindaDataset:
 
     @property
     def url(self) -> str:
-        """URL do conjunto de entidades."""
+        """URL do conjunto de entidades (ou da função, com o parâmetro em alias)."""
+        if self.modo == MODO_FUNCAO:
+            return f"{self.service_url}/{self.entity_set}({self.param}=@{self.param})"
         return f"{self.service_url}/{self.entity_set}"
 
 
@@ -323,8 +362,188 @@ JUROS_DATASETS: tuple[OlindaDataset, ...] = (
     ),
 )
 
+# Retrato diário das agências (``Informes_Agencias`` v1): o BCB só publica a posição
+# vigente (``Posicao``, a data do retrato, hoje com dois dias de atraso); ``$filter``
+# por outra data volta vazio. É dimensão como as do Focus e dos juros: uma consulta
+# só, sem partição, uma versão nova do bruto quando o conteúdo muda. Sondado em
+# 2026-12-25: 13.409 linhas, 5,9 MB, uma resposta.
+AGENCIAS_DATASET = "agencias"
+AGENCIAS_DATASETS: tuple[OlindaDataset, ...] = (
+    OlindaDataset(
+        dataset=AGENCIAS_DATASET,
+        service_url=AGENCIAS_URL,
+        entity_set="Agencias",
+        name="Agências bancárias — retrato diário (Informes_Agencias)",
+    ),
+)
+
+# Meios de pagamento (``MPV_DadosAbertos`` v1): 12 funções com parâmetro "a partir de"
+# (ver ``MODO_FUNCAO``). Os nomes das funções são os da fonte; o dataset descreve o
+# conteúdo (inferido dos campos: a fonte não documenta as siglas). ``start_year`` é o
+# primeiro ano com dados (sondado em 2026-12-25). O trimestre chega ao Olinda como
+# texto ``AAAAT`` (``'20253'``: 3º trimestre de 2025); ``MeiosdePagamentosMensalDA``
+# usa ``AAAAMM``. Os dados saem com defasagem de um trimestre ou mais, por isso o ano
+# só congela 200 dias depois de 31 de dezembro (``freeze_days``).
+
+
+def _pagamentos(
+    slug: str,
+    funcao: str,
+    name: str,
+    start_year: int,
+    *,
+    key: str = "trimestre",
+    param: str = "trimestre",
+    param_start: str = "{year}1",
+    freeze_days: int = 200,
+) -> OlindaDataset:
+    return OlindaDataset(
+        dataset=f"pagamentos-{slug}",
+        service_url=PAGAMENTOS_URL,
+        entity_set=funcao,
+        name=f"Meios de pagamento — {name}",
+        key=key,
+        start_year=start_year,
+        window_days=None,
+        modo=MODO_FUNCAO,
+        param=param,
+        param_start=param_start,
+        freeze_days=freeze_days,
+    )
+
+
+PAGAMENTOS_DATASETS: tuple[OlindaDataset, ...] = (
+    _pagamentos(
+        "meios-mensal",
+        "MeiosdePagamentosMensalDA",
+        "valor e quantidade por instrumento (mensal)",
+        2002,
+        key="AnoMes",
+        param="AnoMes",
+        param_start="{year}01",
+        freeze_days=90,
+    ),
+    _pagamentos(
+        "meios-trimestral",
+        "MeiosdePagamentosTrimestralDA",
+        "valor e quantidade por instrumento (trimestral)",
+        2015,
+        key="datatrimestre",
+    ),
+    _pagamentos(
+        "cartoes-transacoes",
+        "Quantidadeetransacoesdecartoes",
+        "cartões emitidos, ativos e transações",
+        2011,
+    ),
+    _pagamentos(
+        "cartoes-portador",
+        "PORTADORDA",
+        "cartões: anuidade e programas de recompensa",
+        1999,
+    ),
+    _pagamentos(
+        "cartoes-intercambio",
+        "INTERCAMDA",
+        "cartões: tarifa de intercâmbio",
+        1999,
+    ),
+    _pagamentos(
+        "cartoes-desconto",
+        "DESCONTODA",
+        "cartões: taxa de desconto cobrada do estabelecimento",
+        1999,
+    ),
+    _pagamentos(
+        "estabelecimentos-credenciados",
+        "EstabCredTransDA",
+        "estabelecimentos credenciados por bandeira",
+        1999,
+    ),
+    _pagamentos(
+        "estabelecimentos-uf",
+        "INFRESTADA",
+        "estabelecimentos por UF e forma de captura",
+        2006,
+    ),
+    _pagamentos(
+        "terminais-pos-uf",
+        "INFRTERMDA",
+        "terminais POS e PDV por UF",
+        2006,
+    ),
+    _pagamentos(
+        "terminais-atm",
+        "ESTATATMDA",
+        "terminais ATM por UF, função e localização",
+        2006,
+    ),
+    _pagamentos(
+        "operacoes-intrabancarias",
+        "OPEINTRADA",
+        "operações intrabancárias",
+        2005,
+    ),
+    _pagamentos(
+        "transacoes-canal",
+        "TRANSOPADA",
+        "transações por canal de acesso e produto",
+        2005,
+    ),
+)
+
+# Crédito rural por município (``SICOR`` v2, 17 conjuntos de entidades; só os três com
+# município entram). Os campos de período são texto (``AnoEmissao`` ``'2018'``,
+# ``MesEmissao`` ``'10'``); cada mês é uma consulta (``MODO_ANO_MES``). O 500 que o
+# plano de janeiro registrou em ``CusteioMunicipioProduto`` era ``$top`` acima de
+# 100 mil (e ``$skip``, que sempre dá 500); com ``$filter`` por ano e mês e
+# ``$top=100000`` os três conjuntos respondem (sondado em 2026-12-25). Dados desde
+# 2013-01; um mês tem de 13 a 45 mil linhas. ``window_days=92``: janela de rebaixa
+# de três meses antes do último mês guardado (registros tardios).
+
+
+def _sicor(slug: str, entity_set: str, name: str) -> OlindaDataset:
+    return OlindaDataset(
+        dataset=f"sicor-{slug}",
+        service_url=SICOR_URL,
+        entity_set=entity_set,
+        name=f"Crédito rural (SICOR) — {name}",
+        key="AnoEmissao",
+        month_key="MesEmissao",
+        start_year=2013,
+        window_days=92,
+        modo=MODO_ANO_MES,
+        freeze_days=120,
+    )
+
+
+SICOR_DATASETS: tuple[OlindaDataset, ...] = (
+    _sicor(
+        "custeio-municipio-produto",
+        "CusteioMunicipioProduto",
+        "custeio por município e produto",
+    ),
+    _sicor(
+        "investimento-municipio-produto",
+        "InvestMunicipioProduto",
+        "investimento por município e produto",
+    ),
+    _sicor(
+        "municipio-finalidade",
+        "CusteioInvestimentoComercialIndustrialSemFiltros",
+        "custeio, investimento, comercialização e industrialização por município",
+    ),
+)
+
 OLINDA_ODATA_DATASETS: dict[str, OlindaDataset] = {
-    d.dataset: d for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS)
+    d.dataset: d
+    for d in (
+        *EXPECTATIVAS_DATASETS,
+        *JUROS_DATASETS,
+        *AGENCIAS_DATASETS,
+        *PAGAMENTOS_DATASETS,
+        *SICOR_DATASETS,
+    )
 }
 
 

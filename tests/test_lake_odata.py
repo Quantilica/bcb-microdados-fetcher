@@ -85,8 +85,8 @@ def _dataset_dir(lake: Path, dataset: str) -> Path:
     return lake / "bcb-microdados" / dataset
 
 
-def test_o_conversor_declara_os_dezessete_datasets_novos_e_os_seis_antigos() -> None:
-    assert len(ODATA_DATASETS) == 17
+def test_o_conversor_declara_os_33_datasets_do_olinda_e_os_seis_antigos() -> None:
+    assert len(ODATA_DATASETS) == 33
     assert converter.datasets() == TODOS
     assert TODOS[:6] == [
         "scr",

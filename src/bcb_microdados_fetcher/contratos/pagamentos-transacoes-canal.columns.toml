@@ -1,0 +1,55 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-transacoes-canal (transações por canal de acesso, produto e tipo de acesso ao ATM).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função TRANSOPADA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-transacoes-canal"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "nome_canal_acesso"
+nome_na_fonte = ["canalAcesso"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Canal de acesso (ATM, Agências, Centrais de Atendimento, Correspondentes no País e outros). Nulo em algumas linhas."
+
+[[coluna]]
+nome = "nome_produto"
+nome_na_fonte = ["produto"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Produto ou serviço transacionado (Boletos e Convênios, Depósito, Empréstimos e Financiamentos, Consulta Saldo/Extrato e outros)."
+
+[[coluna]]
+nome = "nome_acesso_atm"
+nome_na_fonte = ["acessoATM"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Detalhe do acesso por ATM (Acesso aberto com cartão próprio ou de terceiro, Acesso restrito) ou Não aplicável. Nulo em parte das linhas."
+
+[[coluna]]
+nome = "quantidade_transacoes"
+nome_na_fonte = ["qtdTransacoes"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de transações no trimestre."
+
+[[coluna]]
+nome = "valor_transacoes"
+nome_na_fonte = ["valorTransacoes"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor das transações no trimestre."

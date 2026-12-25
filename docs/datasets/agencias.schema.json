@@ -1,0 +1,123 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "agencias",
+  "gerado_em": "2026-12-25T04:02:21+00:00",
+  "particoes": [],
+  "colunas": [
+    {
+      "nome": "cnpj_basico",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "cnpj_sequencial",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "cnpj_digito_verificador",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "nome_instituicao",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "nome_segmento",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "codigo_compe",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "nome_agencia",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "endereco",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "numero_endereco",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "complemento_endereco",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "bairro",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "cep",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "codigo_municipio_ibge",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "nome_municipio",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "sigla_uf",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "data_inicio_atividade",
+      "tipos": [
+        "date32[day]"
+      ]
+    },
+    {
+      "nome": "ddd",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "telefone",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "data_posicao",
+      "tipos": [
+        "date32[day]"
+      ]
+    }
+  ],
+  "arquivos": 1
+}

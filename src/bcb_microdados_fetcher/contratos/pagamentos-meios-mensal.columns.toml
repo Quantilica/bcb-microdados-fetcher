@@ -1,0 +1,116 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-meios-mensal (valor e quantidade por instrumento de pagamento, mês a mês).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função MeiosdePagamentosMensalDA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+# A fonte publica o mês como texto AAAAMM; vai para o primeiro dia do mês.
+
+[dataset]
+id = "pagamentos-meios-mensal"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "competencia"
+nome_na_fonte = ["AnoMes"]
+tipo = "date"
+formato = "aaaamm"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Mês de referência, publicado como AAAAMM e gravado como o primeiro dia do mês."
+
+[[coluna]]
+nome = "milhares_transacoes_pix"
+nome_na_fonte = ["quantidadePix"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "milhares (deduzida)"
+descricao = "Quantidade de transações com o Pix no mês, em milhares. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "valor_pix"
+nome_na_fonte = ["valorPix"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ milhões (deduzida)"
+descricao = "Valor transacionado com o Pix no mês. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "milhares_transacoes_ted"
+nome_na_fonte = ["quantidadeTED"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "milhares (deduzida)"
+descricao = "Quantidade de transações com a TED no mês, em milhares. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "valor_ted"
+nome_na_fonte = ["valorTED"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ milhões (deduzida)"
+descricao = "Valor transacionado com a TED no mês. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "milhares_transacoes_tec"
+nome_na_fonte = ["quantidadeTEC"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "milhares (deduzida)"
+descricao = "Quantidade de transações com a TEC (transferência especial de crédito) no mês, em milhares. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "valor_tec"
+nome_na_fonte = ["valorTEC"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ milhões (deduzida)"
+descricao = "Valor transacionado com a TEC (transferência especial de crédito) no mês. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "milhares_transacoes_cheque"
+nome_na_fonte = ["quantidadeCheque"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "milhares (deduzida)"
+descricao = "Quantidade de transações com o cheque no mês, em milhares. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "valor_cheque"
+nome_na_fonte = ["valorCheque"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ milhões (deduzida)"
+descricao = "Valor transacionado com o cheque no mês. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "milhares_transacoes_boleto"
+nome_na_fonte = ["quantidadeBoleto"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "milhares (deduzida)"
+descricao = "Quantidade de transações com o boleto de pagamento no mês, em milhares. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "valor_boleto"
+nome_na_fonte = ["valorBoleto"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ milhões (deduzida)"
+descricao = "Valor transacionado com o boleto de pagamento no mês. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "milhares_transacoes_doc"
+nome_na_fonte = ["quantidadeDOC"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "milhares (deduzida)"
+descricao = "Quantidade de transações com o DOC (documento de ordem de crédito) no mês, em milhares. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."
+
+[[coluna]]
+nome = "valor_doc"
+nome_na_fonte = ["valorDOC"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$ milhões (deduzida)"
+descricao = "Valor transacionado com o DOC (documento de ordem de crédito) no mês. A fonte não declara a unidade; a deduzida confere com o Pix (R$ 3,9 trilhões e 8,1 bilhões de transações em 2026-10 aparecem como 3.884.414,51 e 8.123.083,24)."

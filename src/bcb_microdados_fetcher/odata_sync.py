@@ -26,6 +26,12 @@ ordem da chave natural da linha, e continua da última chave vista.
   regeração do core (CSV) faz para os CSV, aqui sobre as linhas do JSON.
 - Uma janela que volta vazia, ou muito menor do que já havia, é erro e não apaga
   nada: a fonte instável não esvazia o arquivo.
+- Dois conjuntos não têm chave de data que a fonte filtre: as funções dos meios de
+  pagamento (parâmetro "a partir de", sem ``$filter``/``$orderby``/``$skip``, e em
+  ordem que varia por função) e o
+  SICOR (ano e mês em texto, uma consulta por mês). Ver ``MODO_FUNCAO`` e
+  ``MODO_ANO_MES`` em ``constants``. Em ambos o arquivo é o ano; a resposta que
+  chega ao limite de linhas da consulta é erro (truncada), nunca arquivo.
 - Tudo é escrito num temporário e trocado de uma vez; uma interrupção no meio da
   paginação não deixa arquivo pela metade, e a execução seguinte recomeça a entrada
   (um ano de um conjunto), sem duplicar linha.
@@ -55,7 +61,13 @@ from quantilica.core.manifests import (
 from quantilica.core.odata import PageFetcher, iter_odata_key_pages
 
 from .client import olinda_url
-from .constants import OLINDA_PAGE_SIZE, OlindaDataset
+from .constants import (
+    MODO_ANO_MES,
+    MODO_FUNCAO,
+    OLINDA_CONSULTA_MAXIMA,
+    OLINDA_PAGE_SIZE,
+    OlindaDataset,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -161,10 +173,18 @@ def _year_bounds(spec: OlindaDataset, year: int) -> tuple[str, str]:
     return f"{year}-01-01", f"{year}-12-31"
 
 
+def _chave_de_janela(spec: OlindaDataset, row: Mapping[str, Any]) -> str:
+    """O período da linha como texto comparável: a chave, ou ``AAAA-MM`` no SICOR."""
+    chave = spec.key or ""
+    if spec.modo == MODO_ANO_MES:
+        return f"{row.get(chave, '')}-{row.get(spec.month_key or '', '')}"
+    return str(row.get(chave, ""))
+
+
 def _last_key(spec: OlindaDataset, rows: Sequence[Mapping[str, Any]]) -> str | None:
     if not spec.key:
         return None
-    chaves = [str(r[spec.key]) for r in rows if r.get(spec.key) is not None]
+    chaves = [_chave_de_janela(spec, r) for r in rows if r.get(spec.key) is not None]
     return max(chaves) if chaves else None
 
 
@@ -195,7 +215,8 @@ def is_frozen(
         return "verified-today"
     if spec.key is None or year is None:
         return None
-    closing = dt.date(year, 12, 31) + dt.timedelta(days=spec.window_days or 0)
+    prazo = spec.freeze_days if spec.freeze_days is not None else spec.window_days
+    closing = dt.date(year, 12, 31) + dt.timedelta(days=prazo or 0)
     return "frozen" if verified_on > closing else None
 
 
@@ -207,6 +228,10 @@ def _window_start(
     force: bool,
 ) -> str:
     """Primeira chave a pedir: o início do ano, ou a janela de rebaixa."""
+    if spec.modo == MODO_FUNCAO:
+        return str(year)  # o ano inteiro: a função não deixa pedir menos
+    if spec.modo == MODO_ANO_MES:
+        return _window_start_ano_mes(spec, year, existing, force=force)
     first, _ = _year_bounds(spec, year)
     last = _last_key(spec, existing)
     if force or spec.window_days is None or last is None:
@@ -215,6 +240,24 @@ def _window_start(
         return first
     from_day = dt.date.fromisoformat(last[:10]) - dt.timedelta(days=spec.window_days)
     return max(first, from_day.isoformat())
+
+
+def _window_start_ano_mes(
+    spec: OlindaDataset,
+    year: int,
+    existing: Sequence[Mapping[str, Any]],
+    *,
+    force: bool,
+) -> str:
+    """``AAAA-MM`` do primeiro mês a pedir (janeiro, ou a janela antes do último)."""
+    first = f"{year}-01"
+    last = _last_key(spec, existing)
+    if force or spec.window_days is None or last is None:
+        return first
+    from_day = dt.date(int(last[:4]), int(last[5:7]), 1) - dt.timedelta(
+        days=spec.window_days
+    )
+    return max(first, f"{from_day.year}-{from_day.month:02d}")
 
 
 def _fetch_dimension(
@@ -255,6 +298,89 @@ def _fetch_year(
     return rows, pages
 
 
+def _ano_da_linha(spec: OlindaDataset, row: Mapping[str, Any]) -> int:
+    valor = row.get(spec.key) if spec.key else None
+    try:
+        return int(str(valor)[:4])
+    except (TypeError, ValueError):
+        raise FetchError(
+            f"{spec.dataset}: linha sem ano legível em {spec.key!r} ({valor!r})"
+        ) from None
+
+
+def _fetch_funcao(
+    fetch: PageFetcher, spec: OlindaDataset, year: int
+) -> tuple[list[dict[str, Any]], int]:
+    """O ano de uma função de meios de pagamento, pelo piso ``param_start``.
+
+    A fonte devolve do piso em diante, até ``$top`` linhas, e a ordem varia por
+    função (a maioria cresce no período; as séries mensal e trimestral dos meios
+    decrescem; a de cartões vem misturada): ficam as linhas do ano e cai o resto.
+    Resposta que não chega ao limite é completa, em qualquer ordem. A que chega ao
+    limite só é completa se cresce no período e alcançou um ano posterior; senão o
+    corte pode ter levado linhas do ano, e é erro. Linha anterior ao piso também é erro.
+    """
+    assert spec.param and spec.param_start
+    top = OLINDA_CONSULTA_MAXIMA
+    rows = [
+        dict(r)
+        for r in fetch(
+            {
+                f"@{spec.param}": f"'{spec.param_start.format(year=year)}'",
+                "$top": str(top),
+            }
+        )
+    ]
+    anos = [_ano_da_linha(spec, r) for r in rows]
+    if anos and min(anos) < year:
+        raise FetchError(
+            f"{spec.dataset} {year}: a fonte devolveu {min(anos)}, antes do piso pedido"
+        )
+    if len(rows) >= top and (anos != sorted(anos) or anos[-1] <= year):
+        raise FetchError(
+            f"{spec.dataset} {year}: {len(rows)} linhas, o limite de uma consulta, "
+            "sem passar do ano: resposta possivelmente truncada"
+        )
+    return [r for r, a in zip(rows, anos, strict=True) if a == year], 1
+
+
+def _fetch_ano_mes(
+    fetch: PageFetcher,
+    spec: OlindaDataset,
+    year: int,
+    start: str,
+    today: dt.date,
+) -> tuple[list[dict[str, Any]], int]:
+    """Os meses do ano de ``start`` (``AAAA-MM``) em diante, um pedido por mês.
+
+    No ano corrente para no mês de hoje; os meses ainda não publicados voltam vazios.
+    """
+    assert spec.key and spec.month_key
+    ultimo = today.month if year == today.year else 12
+    rows: list[dict[str, Any]] = []
+    pedidos = 0
+    for mes in range(int(start[5:7]), ultimo + 1):
+        pedidos += 1
+        page = [
+            dict(r)
+            for r in fetch(
+                {
+                    "$filter": (
+                        f"{spec.key} eq '{year}' and {spec.month_key} eq '{mes:02d}'"
+                    ),
+                    "$top": str(OLINDA_CONSULTA_MAXIMA),
+                }
+            )
+        ]
+        if len(page) >= OLINDA_CONSULTA_MAXIMA:
+            raise FetchError(
+                f"{spec.dataset} {year}-{mes:02d}: {len(page)} linhas, o limite de "
+                "uma consulta: resposta possivelmente truncada"
+            )
+        rows.extend(page)
+    return rows, pedidos
+
+
 def _guard_shrink(
     spec: OlindaDataset,
     year: int | None,
@@ -266,7 +392,7 @@ def _guard_shrink(
 ) -> None:
     """Recusa a resposta vazia ou muito menor do que o que já havia na janela."""
     if spec.key and start is not None:
-        antes = [r for r in existing if str(r.get(spec.key, "")) >= start]
+        antes = [r for r in existing if _chave_de_janela(spec, r) >= start]
     else:
         antes = list(existing)
     if not antes:
@@ -423,8 +549,13 @@ def sync_olinda_entry(
         if year is None:
             raise ValueError(f"{spec.dataset}: entrada com chave de data exige o ano")
         start = _window_start(spec, year, existing, force=force)
-        fetched, pages = _fetch_year(recorder, spec, year, start, page_size)
-        kept = [r for r in existing if str(r.get(spec.key, "")) < start]
+        if spec.modo == MODO_FUNCAO:
+            fetched, pages = _fetch_funcao(recorder, spec, year)
+        elif spec.modo == MODO_ANO_MES:
+            fetched, pages = _fetch_ano_mes(recorder, spec, year, start, today)
+        else:
+            fetched, pages = _fetch_year(recorder, spec, year, start, page_size)
+        kept = [r for r in existing if _chave_de_janela(spec, r) < start]
 
     _guard_shrink(spec, year, start, existing, fetched, force=force)
     merged = [*kept, *fetched]

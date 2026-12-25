@@ -1,0 +1,43 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "pagamentos-operacoes-intrabancarias",
+  "gerado_em": "2026-12-25T04:02:39+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "ano_trimestre",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2005",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_operacao",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2005",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_transacoes",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2005",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_transacoes",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2005",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 22
+}

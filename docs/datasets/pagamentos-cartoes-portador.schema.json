@@ -1,0 +1,99 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "pagamentos-cartoes-portador",
+  "gerado_em": "2026-12-25T04:02:23+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "ano_trimestre",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_funcao_cartao",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_bandeira",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_produto",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_modalidade",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_anuidade_media",
+      "tipos": [
+        "decimal128(18, 2)"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_pontos_acumulados",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_pontos_adquiridos",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_pontos_convertidos",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_pontos_expirados",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_gasto_programa_recompensa",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 28
+}

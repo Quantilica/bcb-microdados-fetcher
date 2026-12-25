@@ -1,0 +1,48 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-estabelecimentos-credenciados (estabelecimentos credenciados e ativos, por bandeira e função do cartão).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função EstabCredTransDA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-estabelecimentos-credenciados"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "nome_bandeira"
+nome_na_fonte = ["bandeira"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Bandeira do cartão, como a fonte publica."
+
+[[coluna]]
+nome = "nome_funcao_cartao"
+nome_na_fonte = ["funcaoCartao"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Função do cartão: Crédito, Débito ou Pré-pago."
+
+[[coluna]]
+nome = "quantidade_estabelecimentos_credenciados"
+nome_na_fonte = ["qtdEstabCredenciados"]
+tipo = "int64"
+unidade = "estabelecimentos"
+descricao = "Estabelecimentos credenciados para aceitar a bandeira e a função no trimestre."
+
+[[coluna]]
+nome = "quantidade_estabelecimentos_ativos"
+nome_na_fonte = ["qtdEstabAtivos"]
+tipo = "int64"
+unidade = "estabelecimentos"
+descricao = "Estabelecimentos que transacionaram no trimestre."

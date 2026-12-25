@@ -1,0 +1,59 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "pagamentos-estabelecimentos-uf",
+  "gerado_em": "2026-12-25T04:02:37+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "ano_trimestre",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2006",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "sigla_uf",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2006",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_estabelecimentos_total",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2006",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_estabelecimentos_captura_manual",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2006",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_estabelecimentos_captura_eletronica",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2006",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_estabelecimentos_captura_remota",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2006",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 21
+}

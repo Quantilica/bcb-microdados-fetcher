@@ -27,8 +27,16 @@ from quantilica.analytics.schema import DataContract  # noqa: E402
 from bcb_microdados_fetcher.lake import SOURCE_ID, contrato, converter  # noqa: E402
 
 DATASETS = converter.datasets()
-# Contratos que subiram de versão; os demais seguem em 2.
-VERSAO_DO_CONTRATO = {"scr-sub-regiao": 3}
+# Contratos que subiram de versão; os demais seguem em 2. Os 16 datasets de agências,
+# meios de pagamento e SICOR nasceram tipados, na versão 1.
+VERSAO_DO_CONTRATO = {
+    "scr-sub-regiao": 3,
+    "agencias": 1,
+    **dict.fromkeys(
+        (d for d in DATASETS if d.startswith(("pagamentos-", "sicor-"))),
+        1,
+    ),
+}
 FIX = Path(__file__).parent / "fixtures" / "olinda"
 
 # --- contratos empacotados -----------------------------------------------------------
@@ -42,7 +50,7 @@ def test_todo_dataset_tem_contrato_empacotado_e_nenhum_e_orfao() -> None:
         if item.name.endswith(".columns.toml")
     }
     assert nomes == set(DATASETS)
-    assert len(DATASETS) == 23
+    assert len(DATASETS) == 23 + 16
 
 
 def test_contrato_ausente_e_erro() -> None:

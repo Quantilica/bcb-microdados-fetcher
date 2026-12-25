@@ -1,0 +1,55 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-terminais-atm (terminais ATM por UF, função, localização e compartilhamento).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função ESTATATMDA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-terminais-atm"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "nome_funcao_terminal"
+nome_na_fonte = ["codFuncaoTerminal"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Função do terminal ATM (Saque, Depósito, Extrato/Saldo, Dispensador de cheques e outras). Apesar do `cod` no nome da fonte, é o nome, não um código."
+
+[[coluna]]
+nome = "nome_localizacao"
+nome_na_fonte = ["codLocalizacao"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Onde o terminal fica (Agências e postos de atendimento, Antessalas de autoatendimento, Posto de atendimento eletrônico). Nulo em parte das linhas. Apesar do `cod` no nome da fonte, é o nome."
+
+[[coluna]]
+nome = "nome_tipo_compartilhamento"
+nome_na_fonte = ["codTipoCompartilhamento"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Acesso ao terminal: Acesso aberto ou Acesso restrito. Nulo em parte das linhas. Apesar do `cod` no nome da fonte, é o nome."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["UF_Terminal"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Sigla da UF do terminal; `00` marca os terminais sem UF informada."
+
+[[coluna]]
+nome = "quantidade_terminais"
+nome_na_fonte = ["qtdTerminal"]
+tipo = "int64"
+unidade = "terminais"
+descricao = "Terminais ATM do recorte."

@@ -1,0 +1,51 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "pagamentos-estabelecimentos-credenciados",
+  "gerado_em": "2026-12-25T04:02:37+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "ano_trimestre",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_bandeira",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_funcao_cartao",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_estabelecimentos_credenciados",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_estabelecimentos_ativos",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "1999",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 28
+}

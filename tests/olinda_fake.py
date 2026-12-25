@@ -9,7 +9,11 @@ Imita o que a fonte faz de verdade (sondado em 12/2026) e o que ela recusa:
   incompatíveis);
 - ``$top``, e nada de ``$skip`` profundo (``$skip`` aqui só é contado, para os testes
   provarem que o sync nunca o usa);
-- sem ``ETag`` nem ``Last-Modified``; ``HEAD`` responde 403.
+- sem ``ETag`` nem ``Last-Modified``; ``HEAD`` responde 403;
+- funções do serviço de meios de pagamento (``Nome(param=@param)?@param='AAAAT'``): o
+  parâmetro é o piso do período (devolve do piso em diante) e
+  ``$filter``, ``$orderby`` e ``$skip`` dão 500, como na fonte;
+- ``$top`` acima do máximo da fonte (100 mil) dá 500, se o teste liga ``top_maximo``.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote
 
@@ -44,8 +49,20 @@ def _erro(status: int, mensagem: str) -> httpx2.Response:
     )
 
 
+@dataclass(frozen=True)
+class Funcao:
+    """Uma função OData com piso de período: ``chave`` é a coluna do período e
+    ``piso`` converte o valor dela no texto comparável com o parâmetro."""
+
+    chave: str
+    piso: Callable[[Any], str] = str
+
+
 class FakeOlinda:
-    """Serve conjuntos de entidades em memória: ``conjuntos[nome] = linhas``."""
+    """Serve conjuntos de entidades em memória: ``conjuntos[nome] = linhas``.
+
+    ``funcoes[nome]`` marca o conjunto como função com piso de período (``Funcao``).
+    """
 
     def __init__(
         self,
@@ -53,7 +70,11 @@ class FakeOlinda:
         *,
         host: str = "olinda.bcb.gov.br",
         servicos: Mapping[str, str] | None = None,
+        funcoes: Mapping[str, Funcao] | None = None,
     ) -> None:
+        self.funcoes = dict(funcoes or {})
+        #: ``$top`` acima disto dá 500 (a fonte do SICOR recusa mais de 100 mil).
+        self.top_maximo: int | None = None
         #: conjunto -> serviço (``Expectativas``, ``taxaJuros``), para o documento do
         #: serviço listar só os seus; sem isso todo documento lista todos.
         self.servicos = dict(servicos or {})
@@ -94,6 +115,10 @@ class FakeOlinda:
         if ", " in opcoes.get("$orderby", "") or ", " in opcoes.get("$select", ""):
             return _erro(400, "The URI is malformed.")
         conjunto = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+        funcao, _, parametro = conjunto.partition("(")
+        parametro = parametro.partition("=")[0]
+        if parametro:
+            conjunto = funcao
         if conjunto == "odata":  # documento do serviço
             servico = request.url.path.split("/servico/")[-1].split("/")[0]
             nomes = [
@@ -123,6 +148,20 @@ class FakeOlinda:
             )
         if self.cair_no_pedido and self._pedidos_de_dados >= self.cair_no_pedido:
             return _erro(500, "Internal Server Error")
+        if self.top_maximo and int(opcoes.get("$top", "0")) > self.top_maximo:
+            return _erro(500, "Erro desconhecido")
+        if conjunto in self.funcoes:
+            if {"$filter", "$orderby", "$skip"} & set(opcoes):
+                return _erro(500, "Erro desconhecido")
+            linhas = self._consultar_funcao(
+                self.funcoes[conjunto], self.conjuntos[conjunto], parametro, opcoes
+            )
+            self.filtros.append(opcoes.get(f"@{parametro}", ""))
+            return httpx2.Response(
+                200,
+                content=json.dumps({"value": linhas}, ensure_ascii=False).encode(),
+                headers={"Content-Type": "application/json;odata.metadata=minimal"},
+            )
         self.filtros.append(opcoes.get("$filter", ""))
         linhas = self._consultar(self.conjuntos[conjunto], opcoes)
         return httpx2.Response(
@@ -147,6 +186,20 @@ class FakeOlinda:
             saida.sort(
                 key=lambda r: tuple((r.get(c) is None, str(r.get(c))) for c in ordem)
             )
+        if "$top" in opcoes:
+            saida = saida[: int(opcoes["$top"])]
+        return saida
+
+    @staticmethod
+    def _consultar_funcao(
+        funcao: Funcao,
+        linhas: list[dict[str, Any]],
+        parametro: str,
+        opcoes: Mapping[str, str],
+    ) -> list[dict[str, Any]]:
+        piso = opcoes.get(f"@{parametro}", "").strip("'")
+        saida = [r for r in linhas if funcao.piso(r[funcao.chave]) >= piso]
+        saida.sort(key=lambda r: funcao.piso(r[funcao.chave]))
         if "$top" in opcoes:
             saida = saida[: int(opcoes["$top"])]
         return saida

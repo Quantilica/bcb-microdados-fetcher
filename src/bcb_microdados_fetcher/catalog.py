@@ -15,6 +15,11 @@
   que reúnem os conjuntos de cada serviço. O catálogo é estático (um conjunto e um ano
   por entrada, do primeiro ano com dados até o corrente) e a descoberta só confere o
   documento do serviço (os conjuntos esperados existem, e os novos são avisados).
+- **Agências, meios de pagamento e SICOR**: também conjuntos do Olinda, no mesmo
+  catálogo estático. ``agencias`` é dimensão (retrato diário, uma consulta);
+  ``pagamentos-*`` (12 funções com parâmetro "a partir de") e ``sicor-*`` (três
+  conjuntos municipais, um mês por consulta) têm um arquivo por ano (ver
+  ``constants.MODO_*``). ``pagamentos`` e ``sicor`` são apelidos de grupo.
 """
 
 from __future__ import annotations
@@ -30,6 +35,8 @@ from typing import Any
 from ._catalog_base import DatasetEntry, GroupInfo, annual_datasets
 from .client import BcbMicrodadosClient, olinda_url
 from .constants import (
+    AGENCIAS_DATASETS,
+    AGENCIAS_URL,
     BCB_BASE_URL,
     COSIF_IDENTIFICADOR,
     COSIF_SEGMENTOS,
@@ -39,8 +46,13 @@ from .constants import (
     EXPECTATIVAS_DATASETS,
     EXPECTATIVAS_URL,
     JUROS_DATASETS,
+    MODO_ANO_MES,
+    MODO_FUNCAO,
+    OLINDA_CONSULTA_MAXIMA,
     OLINDA_ODATA_DATASETS,
     OLINDA_PAGE_SIZE,
+    PAGAMENTOS_DATASETS,
+    PAGAMENTOS_URL,
     PIX_DATASET,
     PIX_MUNICIPIO_URL_TEMPLATE,
     PIX_START,
@@ -50,6 +62,8 @@ from .constants import (
     SCR_SUBREGIAO_START,
     SCR_SUBREGIAO_URL_TEMPLATE,
     SCR_URL_TEMPLATE,
+    SICOR_DATASETS,
+    SICOR_URL,
     TAXA_JUROS_URL,
     OlindaDataset,
 )
@@ -145,9 +159,81 @@ ODATA_SERVICES: dict[str, dict[str, Any]] = {
         # ``codigoModalidade`` nulos: não é coletado.
         "ignored": frozenset({"TaxasJurosDiariaPorInicioPeriodo"}),
     },
+    "agencias": {
+        "datasets": AGENCIAS_DATASETS,
+        "service_url": AGENCIAS_URL,
+    },
+    "pagamentos": {
+        "datasets": PAGAMENTOS_DATASETS,
+        "service_url": PAGAMENTOS_URL,
+        # o documento do serviço lista cada função duas vezes: a função (que o
+        # catálogo declara) e o conjunto de entidades ``_Função``, que dá 500.
+        "ignored": frozenset(f"_{d.entity_set}" for d in PAGAMENTOS_DATASETS),
+    },
+    "sicor": {
+        "datasets": SICOR_DATASETS,
+        "service_url": SICOR_URL,
+        # os outros 14 conjuntos do SICOR são agregados por UF, região, instituição
+        # ou faixa, sem município: fora do escopo (só os três municipais entram).
+        "ignored": frozenset(
+            {
+                "SegmentoTipoPessoa",
+                "ComercRegiaoUFProduto",
+                "FonteRecursosIF",
+                "RegiaoUFGenero",
+                "Faixa",
+                "FaixaUF",
+                "ProgramaSubprogramaRegiaoUF",
+                "RegiaoUF",
+                "CusteioRegiaoUFProduto",
+                "SegmentoIF",
+                "InvestRegiaoUFProduto",
+                "FonteRecursos",
+                "SegmentoIFRegiaoUF",
+                "ProgramaSubprograma",
+            }
+        ),
+    },
 }
 #: grupos de conjuntos de entidades OData (um arquivo por ano da chave de data).
 ODATA_GROUPS: tuple[str, ...] = tuple(OLINDA_ODATA_DATASETS)
+
+
+def _odata_url(spec: OlindaDataset, year: int, page_size: int) -> str:
+    """A URL da (primeira) consulta do ano de um conjunto com data."""
+    if spec.modo == MODO_FUNCAO:
+        assert spec.param and spec.param_start
+        return olinda_url(
+            spec.url,
+            {
+                f"@{spec.param}": f"'{spec.param_start.format(year=year)}'",
+                "$top": str(OLINDA_CONSULTA_MAXIMA),
+                "$format": "json",
+            },
+        )
+    if spec.modo == MODO_ANO_MES:
+        return olinda_url(
+            spec.url,
+            {
+                "$filter": f"{spec.key} eq '{year}' and {spec.month_key} eq '01'",
+                "$top": str(OLINDA_CONSULTA_MAXIMA),
+                "$format": "json",
+            },
+        )
+    first, last = (
+        (f"{year}-01", f"{year}-12")
+        if spec.monthly_key
+        else (f"{year}-01-01", f"{year}-12-31")
+    )
+    return olinda_url(
+        spec.url,
+        {
+            "$filter": f"{spec.key} ge '{first}' and {spec.key} le '{last}'",
+            "$orderby": ",".join([str(spec.key), *spec.order]),
+            "$top": str(page_size),
+            "$format": "json",
+        },
+    )
 
 
 def _odata_entry(
@@ -168,28 +254,11 @@ def _odata_entry(
             group=spec.group,
             extra=extra,
         )
-    first, last = (
-        (f"{year}-01", f"{year}-12")
-        if spec.monthly_key
-        else (
-            f"{year}-01-01",
-            f"{year}-12-31",
-        )
-    )
-    url = olinda_url(
-        spec.url,
-        {
-            "$filter": f"{spec.key} ge '{first}' and {spec.key} le '{last}'",
-            "$orderby": ",".join([spec.key, *spec.order]),
-            "$top": str(page_size),
-            "$format": "json",
-        },
-    )
     return DatasetEntry(
         id=f"{spec.dataset}_{year}",
         base_id=spec.dataset,
         name=f"{spec.name} ({year})",
-        url=url,
+        url=_odata_url(spec, year, page_size),
         ext="json",
         group=spec.group,
         year=year,
@@ -245,6 +314,8 @@ GROUPS: dict[str, dict[str, Any]] = {
 
 _FOCUS = [d.dataset for d in EXPECTATIVAS_DATASETS]
 _JUROS = [d.dataset for d in JUROS_DATASETS]
+_PAGAMENTOS = [d.dataset for d in PAGAMENTOS_DATASETS]
+_SICOR = [d.dataset for d in SICOR_DATASETS]
 
 #: apelido de grupo -> grupos canônicos. ``expectativas`` e ``juros`` são os temas dos
 #: conjuntos do Focus e das taxas de juros (um grupo por conjunto, ``expectativas-*`` e
@@ -268,6 +339,10 @@ GROUP_ALIASES: dict[str, list[str]] = {
     "juros": _JUROS,
     "taxas-juros": _JUROS,
     "taxa-juros": _JUROS,
+    "pagamentos": _PAGAMENTOS,
+    "meios-pagamento": _PAGAMENTOS,
+    "sicor": _SICOR,
+    "credito-rural": _SICOR,
 }
 
 

@@ -1,0 +1,115 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "pagamentos-meios-mensal",
+  "gerado_em": "2026-12-25T04:02:21+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "competencia",
+      "tipos": [
+        "date32[day]"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "milhares_transacoes_pix",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_pix",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "milhares_transacoes_ted",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_ted",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "milhares_transacoes_tec",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_tec",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "milhares_transacoes_cheque",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_cheque",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "milhares_transacoes_boleto",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_boleto",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "milhares_transacoes_doc",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_doc",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2002",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 25
+}

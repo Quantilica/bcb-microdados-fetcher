@@ -1,4 +1,4 @@
-"""Um nome só nos 17 conjuntos do Focus e das taxas de juros.
+"""Um nome só nos 33 conjuntos do Olinda (Focus, juros, agências, pagamentos, SICOR).
 
 Grupo do catálogo, pasta do bruto, dataset do lake, página da documentação e prefixo
 do arquivo são o mesmo id em kebab. A ESTBAN, o SCR e o Pix têm as verificações em
@@ -21,7 +21,10 @@ from bcb_microdados_fetcher import catalog  # noqa: E402
 from bcb_microdados_fetcher.constants import (  # noqa: E402
     EXPECTATIVAS_DATASETS,
     JUROS_DATASETS,
+    MODO_ANO_MES,
+    MODO_FUNCAO,
     OLINDA_ODATA_DATASETS,
+    OlindaDataset,
 )
 from bcb_microdados_fetcher.lake import (  # noqa: E402
     ODATA_DATASETS,
@@ -40,7 +43,7 @@ def _entradas() -> list[dict]:
 
 
 def test_ids_seguem_a_gramatica_estrita() -> None:
-    assert len(ODATA_DATASETS) == 17 == len(set(ODATA_DATASETS))
+    assert len(ODATA_DATASETS) == 33 == len(set(ODATA_DATASETS))
     for dataset in ODATA_DATASETS:
         problemas = identifiers.check_dataset_id(
             dataset, source_id=SOURCE_ID, strict=True
@@ -76,6 +79,7 @@ def test_ligacao_um_para_um_entre_bruto_e_lake() -> None:
 
 _EXEMPLO_DE_DATA = {
     "ymd": "2026-01-02",
+    "dmy": "02/01/2026",
     "mmaaaa": "01/2026",
     "aaaamm": "2026-01",
     "mmm-aaaa": "Jan-2026",
@@ -100,19 +104,32 @@ def _linha_valida(dataset: str) -> dict:
     return linha
 
 
+def _chave_de_2026(spec: OlindaDataset) -> str | int:
+    """O valor da coluna do período, de 2026, no formato de cada conjunto."""
+    if spec.modo == MODO_ANO_MES:
+        return "2026"
+    if spec.modo == MODO_FUNCAO:
+        return {
+            "AnoMes": "202601",
+            "datatrimestre": "2026-03-31",
+            "trimestre": 20261,
+        }[spec.key or ""]
+    return "2026-01" if spec.monthly_key else "2026-01-02"
+
+
 def test_conversor_grava_exatamente_o_que_declara(tmp_path: Path) -> None:
     raw = tmp_path / "raw"
     for spec in OLINDA_ODATA_DATASETS.values():
         linha = _linha_valida(spec.dataset)
         if spec.key is not None:
-            linha[spec.key] = "2026-01" if spec.monthly_key else "2026-01-02"
+            linha[spec.key] = _chave_de_2026(spec)
         nome = spec.dataset + ("" if spec.key is None else "_2026")
         pasta = raw / spec.dataset
         pasta.mkdir(parents=True)
         (pasta / f"{nome}@20261209.json").write_bytes(serialize_rows(spec, [linha]))
     lake = tmp_path / "lake"
     res = converter.convert(raw, lake, datasets=list(ODATA_DATASETS))
-    assert res.errors == [] and res.converted == 17
+    assert res.errors == [] and res.converted == 33
     gravados = {p.name for p in (lake / SOURCE_ID).iterdir()}
     problemas = identifiers.check_declared_outputs(
         ODATA_DATASETS, gravados, strict=True

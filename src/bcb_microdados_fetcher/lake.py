@@ -68,8 +68,6 @@ from . import __version__
 from .constants import (
     COSIF_SEGMENTOS,
     ESTBAN_DATASETS,
-    EXPECTATIVAS_DATASETS,
-    JUROS_DATASETS,
     OLINDA_ODATA_DATASETS,
     PIX_DATASET,
     SCR_DATASET,
@@ -80,9 +78,10 @@ from .constants import (
 )
 from .odata_sync import read_rows
 
-#: datasets dos conjuntos OData do Olinda (Focus e taxas de juros), um por conjunto. A
+#: datasets dos conjuntos OData do Olinda (Focus, juros, agências, meios de pagamento e
+#: SICOR), um por conjunto. A
 #: pasta do bruto de cada um tem o mesmo nome (o grupo do ``sync``).
-ODATA_DATASETS = tuple(d.dataset for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS))
+ODATA_DATASETS = tuple(OLINDA_ODATA_DATASETS)
 DATASETS = [
     SCR_DATASET,
     *ESTBAN_DATASETS,

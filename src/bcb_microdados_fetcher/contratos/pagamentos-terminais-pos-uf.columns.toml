@@ -1,0 +1,54 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-terminais-pos-uf (terminais POS e PDV por UF).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função INFRTERMDA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-terminais-pos-uf"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["UFTerminal"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Sigla da UF do terminal (as 27, mais um valor para os sem UF)."
+
+[[coluna]]
+nome = "quantidade_terminais_pos"
+nome_na_fonte = ["qtdTermPOS"]
+tipo = "int64"
+unidade = "terminais"
+descricao = "Terminais POS (point of sale) instalados."
+
+[[coluna]]
+nome = "quantidade_terminais_pos_compartilhados"
+nome_na_fonte = ["qtdTermPOScompartilhados"]
+tipo = "int64"
+unidade = "terminais"
+descricao = "Terminais POS compartilhados (aceitam mais de uma bandeira ou credenciadora)."
+
+[[coluna]]
+nome = "quantidade_terminais_pos_chip"
+nome_na_fonte = ["qtdTermPOSchip"]
+tipo = "int64"
+unidade = "terminais"
+descricao = "Terminais POS com leitor de chip."
+
+[[coluna]]
+nome = "quantidade_terminais_pdv"
+nome_na_fonte = ["qtdTermPDV"]
+tipo = "int64"
+unidade = "terminais"
+descricao = "Terminais PDV (ponto de venda integrado ao caixa)."

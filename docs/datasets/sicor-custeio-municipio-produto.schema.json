@@ -1,0 +1,139 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "sicor-custeio-municipio-produto",
+  "gerado_em": "2026-12-25T04:02:48+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "nome_municipio",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_produto",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "ano_emissao",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "mes_emissao",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_programa",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_subprograma",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_fonte_recurso",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_tipo_seguro",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_uf_bcb",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_custeio",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_produto",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_municipio_bcb",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_atividade",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_modalidade",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "codigo_municipio_ibge",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "area_custeio",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2025",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 2
+}

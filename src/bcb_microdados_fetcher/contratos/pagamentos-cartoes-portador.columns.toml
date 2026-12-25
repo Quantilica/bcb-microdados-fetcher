@@ -1,0 +1,94 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-cartoes-portador (anuidade média e programas de recompensa dos cartões, por função, bandeira, produto e modalidade).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função PORTADORDA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-cartoes-portador"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "nome_funcao_cartao"
+nome_na_fonte = ["funcaoCartao"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Função do cartão: Crédito, Débito ou Pré-pago."
+
+[[coluna]]
+nome = "nome_bandeira"
+nome_na_fonte = ["bandeira"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Bandeira do cartão, como a fonte publica."
+
+[[coluna]]
+nome = "nome_produto"
+nome_na_fonte = ["produto"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Produto do cartão (Básico Nacional, Gold, Corporativo e outros)."
+
+[[coluna]]
+nome = "nome_modalidade"
+nome_na_fonte = ["modalidade"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Modalidade do cartão quanto à emissão: Puro, Co-branded ou Híbrido."
+
+[[coluna]]
+nome = "valor_anuidade_media"
+nome_na_fonte = ["tarifaAnuidadeMedia"]
+tipo = "decimal(18,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Tarifa de anuidade média cobrada do portador no trimestre."
+
+[[coluna]]
+nome = "quantidade_pontos_acumulados"
+nome_na_fonte = ["qtdPontosAcumulados"]
+tipo = "int64"
+unidade = "pontos"
+descricao = "Pontos de programas de recompensa acumulados no trimestre."
+
+[[coluna]]
+nome = "quantidade_pontos_adquiridos"
+nome_na_fonte = ["qtdPontosAdquiridos"]
+tipo = "int64"
+unidade = "pontos"
+descricao = "Pontos adquiridos (comprados) no trimestre."
+
+[[coluna]]
+nome = "quantidade_pontos_convertidos"
+nome_na_fonte = ["qtdPontosConvertidos"]
+tipo = "int64"
+unidade = "pontos"
+descricao = "Pontos convertidos (resgatados) no trimestre."
+
+[[coluna]]
+nome = "quantidade_pontos_expirados"
+nome_na_fonte = ["qtdPontosExpirados"]
+tipo = "int64"
+unidade = "pontos"
+descricao = "Pontos expirados no trimestre."
+
+[[coluna]]
+nome = "valor_gasto_programa_recompensa"
+nome_na_fonte = ["valorGastoProgramaRecompra"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor gasto com o programa de recompensa no trimestre. O nome na fonte (`valorGastoProgramaRecompra`) parece erro de grafia de recompensa; não confirmado."

@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 
 #: motivo (``skip-up-to-date``) do ``check`` para a geração já descartada.
 MOTIVO_GERACAO_DESCARTADA = "geracao-descartada"
-#: motivos do ``sync`` dos conjuntos OData (Focus e juros) que não baixam nada novo.
+#: motivos do ``sync`` dos conjuntos OData (Focus, juros, agências, pagamentos e
+#: SICOR) que não baixam nada novo.
 MOTIVOS_ODATA = {
     "unchanged": "sem-mudanca",
     "frozen": "ano-congelado",
@@ -250,10 +251,16 @@ class BcbMicrodadosApp(FetcherApp):
 
 fetcher = BcbMicrodadosApp(
     name="bcb-microdados",
-    help="Microdados do Banco Central (SCR, ESTBAN, COSIF, Pix, Focus, taxas de juros)",
+    help=(
+        "Microdados do Banco Central (SCR, ESTBAN, COSIF, Pix, Focus, taxas de juros, "
+        "agências, meios de pagamento, crédito rural)"
+    ),
     info=FetcherInfo(
         id="bcb-microdados",
-        nome="Banco Central - Microdados (SCR, ESTBAN, COSIF, Pix, Focus, juros)",
+        nome=(
+            "Banco Central - Microdados (SCR, ESTBAN, COSIF, Pix, Focus, juros, "
+            "agências, meios de pagamento, SICOR)"
+        ),
         aliases=("bcb_microdados",),
         orgao="Banco Central do Brasil (BCB)",
         licenca="Open Data Commons Open Database License (ODbL)",

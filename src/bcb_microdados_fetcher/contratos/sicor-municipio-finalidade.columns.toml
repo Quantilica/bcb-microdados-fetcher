@@ -1,0 +1,173 @@
+# Contrato de colunas do dataset bcb-microdados/sicor-municipio-finalidade (crédito rural por município e finalidade).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual do conjunto de entidades
+# CusteioInvestimentoComercialIndustrialSemFiltros do serviço Olinda SICOR v2 e o Parquet tipado que o conversor grava
+# (um por ano de emissão, partição ano).
+# O JSON traz o ano e o mês de emissão e os códigos como texto; os valores em reais e as áreas, como número com duas casas.
+# Falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "sicor-municipio-finalidade"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "codigo_uf_bcb"
+nome_na_fonte = ["cdEstado"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da UF no BCB, como a fonte publica (sem zero à esquerda). Não é o do IBGE: é o índice das UFs na ordem alfabética das siglas (1 é AC, 24 é RS, 28 é TO; o 9 não aparece nos dados)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["nomeUF"]
+tipo = "string"
+obrigatoria = true
+descricao = "Sigla da UF do município (a fonte chama de nome, mas traz a sigla)."
+
+[[coluna]]
+nome = "codigo_municipio_bcb"
+nome_na_fonte = ["cdMunicipio"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do município no cadastro do BCB (4 ou 5 dígitos, sem zeros à esquerda). Não é o do IBGE; para o IBGE use `codigo_municipio_ibge` (a correspondência é um para um: 5.504 códigos conferidos em 2025 e 2026)."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["Municipio"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do município, como a fonte publica (maiúsculas, sem acento)."
+
+[[coluna]]
+nome = "ano_emissao"
+nome_na_fonte = ["AnoEmissao"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Ano de emissão (contratação) do crédito. Coincide com a partição ano."
+
+[[coluna]]
+nome = "mes_emissao"
+nome_na_fonte = ["MesEmissao"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Mês de emissão do crédito (1 a 12; a fonte escreve 01 a 12)."
+
+[[coluna]]
+nome = "codigo_programa"
+nome_na_fonte = ["cdPrograma"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do programa de crédito rural do SICOR (quatro dígitos, com os zeros à esquerda, como a fonte publica). O nome do programa está no conjunto `ProgramaSubprograma` do SICOR, que este fetcher não coleta."
+
+[[coluna]]
+nome = "codigo_subprograma"
+nome_na_fonte = ["cdSubPrograma"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código do subprograma. Mesmo código tem tamanhos diferentes na fonte (`1` e `0056`); mantido como publicado."
+
+[[coluna]]
+nome = "codigo_fonte_recurso"
+nome_na_fonte = ["cdFonteRecurso"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da fonte de recursos do financiamento (por exemplo 0300, 0502), com os zeros à esquerda."
+
+[[coluna]]
+nome = "codigo_atividade"
+nome_na_fonte = ["Atividade"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código da atividade financiada, como a fonte publica: 1 e 2 (agrícola e pecuária no SICOR; nos dados, 2 acompanha produtos como bovinos)."
+
+[[coluna]]
+nome = "quantidade_custeio"
+nome_na_fonte = ["QtdCusteio"]
+tipo = "int32"
+unidade = "operações"
+descricao = "Número de operações de custeio no recorte."
+
+[[coluna]]
+nome = "valor_custeio"
+nome_na_fonte = ["VlCusteio"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor financiado em operações de custeio no recorte."
+
+[[coluna]]
+nome = "quantidade_investimento"
+nome_na_fonte = ["QtdInvestimento"]
+tipo = "int32"
+unidade = "operações"
+descricao = "Número de operações de investimento no recorte."
+
+[[coluna]]
+nome = "valor_investimento"
+nome_na_fonte = ["VlInvestimento"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor financiado em operações de investimento no recorte."
+
+[[coluna]]
+nome = "quantidade_comercializacao"
+nome_na_fonte = ["QtdComercializacao"]
+tipo = "int32"
+unidade = "operações"
+descricao = "Número de operações de comercialização no recorte."
+
+[[coluna]]
+nome = "valor_comercializacao"
+nome_na_fonte = ["VlComercializacao"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor financiado em operações de comercialização no recorte."
+
+[[coluna]]
+nome = "quantidade_industrializacao"
+nome_na_fonte = ["QtdIndustrializacao"]
+tipo = "int32"
+unidade = "operações"
+descricao = "Número de operações de industrialização no recorte."
+
+[[coluna]]
+nome = "valor_industrializacao"
+nome_na_fonte = ["VlIndustrializacao"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor financiado em operações de industrialização no recorte."
+
+[[coluna]]
+nome = "codigo_municipio_ibge"
+nome_na_fonte = ["codMunicIbge"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código IBGE do município (7 dígitos). Junta com `ibge-referencia/municipios` (`codigo_municipio_ibge`). Nulo em algumas linhas de 2013."
+
+[[coluna]]
+nome = "area_custeio"
+nome_na_fonte = ["AreaCusteio"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "ha (deduzida)"
+descricao = "Área financiada em operações de custeio, no recorte, em hectares (unidade deduzida: a fonte não a declara)."
+
+[[coluna]]
+nome = "area_investimento"
+nome_na_fonte = ["AreaInvestimento"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "ha (deduzida)"
+descricao = "Área financiada em operações de investimento, no recorte, em hectares (unidade deduzida: a fonte não a declara)."

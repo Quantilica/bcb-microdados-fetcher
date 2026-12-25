@@ -1,0 +1,144 @@
+# Contrato de colunas do dataset bcb-microdados/agencias (retrato diário das agências bancárias).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON do conjunto de entidades Agencias do serviço Olinda
+# Informes_Agencias v1 e o Parquet tipado que o conversor grava (um arquivo só, sem partição: a posição vigente).
+# O JSON traz tudo como texto, com datas DD/MM/AAAA e texto vazio onde não há valor (que vira nulo).
+# Falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "agencias"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["CnpjBase"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Oito primeiros dígitos do CNPJ da instituição (a raiz, igual para todas as agências dela), com os zeros à esquerda."
+
+[[coluna]]
+nome = "cnpj_sequencial"
+nome_na_fonte = ["CnpjSequencial"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Quatro dígitos do CNPJ que identificam o estabelecimento dentro da instituição (0001 é a matriz), com os zeros à esquerda."
+
+[[coluna]]
+nome = "cnpj_digito_verificador"
+nome_na_fonte = ["CnpjDv"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Dois dígitos verificadores do CNPJ da agência."
+
+[[coluna]]
+nome = "nome_instituicao"
+nome_na_fonte = ["NomeIf"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome da instituição financeira dona da agência, como a fonte publica."
+
+[[coluna]]
+nome = "nome_segmento"
+nome_na_fonte = ["Segmento"]
+tipo = "string"
+obrigatoria = true
+descricao = "Segmento da instituição no sistema financeiro (Banco Múltiplo, Caixa Econômica Federal, Sociedade de Crédito Direto e outros), como a fonte publica."
+
+[[coluna]]
+nome = "codigo_compe"
+nome_na_fonte = ["CodigoCompe"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código de compensação da agência (cinco dígitos, com os zeros à esquerda). Nulo nas dependências que não têm código de compensação."
+
+[[coluna]]
+nome = "nome_agencia"
+nome_na_fonte = ["NomeAgencia"]
+tipo = "string"
+descricao = "Nome da agência, como a fonte publica (MATRIZ ou o nome da localidade). Nulo em poucas linhas."
+
+[[coluna]]
+nome = "endereco"
+nome_na_fonte = ["Endereco"]
+tipo = "string"
+obrigatoria = true
+descricao = "Logradouro da agência, como a fonte publica."
+
+[[coluna]]
+nome = "numero_endereco"
+nome_na_fonte = ["Numero"]
+tipo = "string"
+descricao = "Número do endereço, texto livre como a fonte publica. Nulo quando a fonte não traz (a maioria das linhas)."
+
+[[coluna]]
+nome = "complemento_endereco"
+nome_na_fonte = ["Complemento"]
+tipo = "string"
+descricao = "Complemento do endereço, texto livre. Nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "bairro"
+nome_na_fonte = ["Bairro"]
+tipo = "string"
+descricao = "Bairro, como a fonte publica."
+
+[[coluna]]
+nome = "cep"
+nome_na_fonte = ["Cep"]
+tipo = "string"
+descricao = "CEP do endereço, com a máscara da fonte (NNNNN-NNN)."
+
+[[coluna]]
+nome = "codigo_municipio_ibge"
+nome_na_fonte = ["MunicipioIbge"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Código IBGE do município da agência (7 dígitos). Junta com `ibge-referencia/municipios` (`codigo_municipio_ibge`)."
+
+[[coluna]]
+nome = "nome_municipio"
+nome_na_fonte = ["Municipio"]
+tipo = "string"
+obrigatoria = true
+descricao = "Nome do município, como a fonte publica (maiúsculas, sem acento)."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["UF"]
+tipo = "string"
+obrigatoria = true
+descricao = "Sigla da UF da agência."
+
+[[coluna]]
+nome = "data_inicio_atividade"
+nome_na_fonte = ["DataInicio"]
+tipo = "date"
+formato = "dmy"
+obrigatoria = true
+descricao = "Data em que a agência começou a funcionar."
+
+[[coluna]]
+nome = "ddd"
+nome_na_fonte = ["DDD"]
+tipo = "string"
+descricao = "DDD do telefone da agência (dois dígitos). Nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "telefone"
+nome_na_fonte = ["Telefone"]
+tipo = "string"
+descricao = "Telefone da agência, sem o DDD, como a fonte publica. Nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "data_posicao"
+nome_na_fonte = ["Posicao"]
+tipo = "date"
+formato = "dmy"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Data do retrato: a posição que a fonte publica nesta consulta (todas as linhas do arquivo têm a mesma). Chega com dois dias de atraso, em média."

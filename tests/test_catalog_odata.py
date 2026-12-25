@@ -1,4 +1,7 @@
-"""Catálogo e descoberta dos 17 grupos do Focus (``expectativas-*``) e dos juros."""
+"""Catálogo e descoberta dos 17 grupos do Focus (``expectativas-*``) e dos juros.
+
+Os grupos de agências, pagamentos e SICOR têm o seu em ``test_catalog_grupos_novos.py``.
+"""
 
 from __future__ import annotations
 
@@ -48,7 +51,9 @@ DIMENSOES = {
 def test_os_treze_conjuntos_do_focus_e_os_quatro_dos_juros() -> None:
     assert len(EXPECTATIVAS_DATASETS) == 13
     assert len(JUROS_DATASETS) == 4
-    assert len(OLINDA_ODATA_DATASETS) == 17
+    assert (
+        len(OLINDA_ODATA_DATASETS) == 17 + 1 + 12 + 3
+    )  # mais agências, pagamentos, SICOR
     assert {d.entity_set for d in EXPECTATIVAS_DATASETS} == {
         "ExpectativaMercadoMensais",
         "ExpectativasMercadoAnuais",
@@ -107,7 +112,9 @@ def test_uma_entrada_por_conjunto_e_ano_do_primeiro_ao_corrente() -> None:
     por_base: dict[str, list[dict]] = {}
     for e in entradas:
         por_base.setdefault(e["base_id"], []).append(e)
-    assert set(por_base) == set(OLINDA_ODATA_DATASETS)
+    assert set(por_base) == {
+        d.dataset for d in (*EXPECTATIVAS_DATASETS, *JUROS_DATASETS)
+    }
     for base, itens in por_base.items():
         if base in DIMENSOES:
             assert [i["year"] for i in itens] == [None]
@@ -244,7 +251,7 @@ def test_documento_fora_do_ar_nao_derruba_o_catalogo_estatico() -> None:
             return httpx2.Response(503, text="indisponível")
 
     rep = catalog.discover(_api(Fora()), scr=False, odata_services=True)
-    assert sorted(rep.odata_inconclusive) == ["expectativas", "juros"]
+    assert sorted(rep.odata_inconclusive) == sorted(catalog.ODATA_SERVICES)
     assert _falhas(rep) == []
     assert rep.entries["expectativas-selic"] and rep.entries["juros-mensal"]
 

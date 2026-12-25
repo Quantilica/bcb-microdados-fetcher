@@ -1,0 +1,40 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-operacoes-intrabancarias (operações intrabancárias (dentro da mesma instituição), por tipo de operação).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função OPEINTRADA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-operacoes-intrabancarias"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "nome_operacao"
+nome_na_fonte = ["operacao"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Tipo de operação intrabancária (Arrecadações governamentais, Boletos, Cheques intrabancários e outras). Nulo em algumas linhas."
+
+[[coluna]]
+nome = "quantidade_transacoes"
+nome_na_fonte = ["qtdTransacoes"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de operações no trimestre."
+
+[[coluna]]
+nome = "valor_transacoes"
+nome_na_fonte = ["valorTransacoes"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor das operações no trimestre."

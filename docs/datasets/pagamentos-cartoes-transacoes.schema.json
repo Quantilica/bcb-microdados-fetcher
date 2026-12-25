@@ -1,0 +1,99 @@
+{
+  "fonte": "bcb-microdados",
+  "dataset": "pagamentos-cartoes-transacoes",
+  "gerado_em": "2026-12-25T04:02:21+00:00",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "ano_trimestre",
+      "tipos": [
+        "int32"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_bandeira",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_funcao_cartao",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_produto",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "nome_modalidade",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_cartoes_emitidos",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_cartoes_ativos",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_transacoes_nacionais",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_transacoes_nacionais",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "quantidade_transacoes_internacionais",
+      "tipos": [
+        "int64"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    },
+    {
+      "nome": "valor_transacoes_internacionais",
+      "tipos": [
+        "decimal128(20, 2)"
+      ],
+      "periodo_inicio": "2011",
+      "periodo_fim": "2026"
+    }
+  ],
+  "arquivos": 16
+}

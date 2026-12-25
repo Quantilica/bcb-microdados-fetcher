@@ -28,7 +28,11 @@ def test_paginas_do_focus_e_dos_juros_sao_os_17_conjuntos() -> None:
     paginas = {
         p.stem for p in (DOCS / "datasets").glob("*.md") if p.stem.startswith(PREFIXOS)
     }
-    assert paginas == set(OLINDA_ODATA_DATASETS)
+    assert paginas == {
+        d.dataset
+        for d in OLINDA_ODATA_DATASETS.values()
+        if d.dataset.startswith(PREFIXOS)
+    }
 
 
 def test_estban_e_uma_colecao_de_dois_datasets() -> None:

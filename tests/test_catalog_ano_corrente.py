@@ -129,3 +129,32 @@ def test_odata_ano_novo_filtra_pelo_proprio_ano() -> None:
     entrada = catalog._build_odata_entries(grupo, today=D(2027, 1, 15))[-1]
     assert entrada.id == f"{OLINDA_ODATA_DATASETS[grupo].dataset}_2027"
     assert "2027-" in entrada.url and "2026-" not in entrada.url
+
+
+# --- OData de pagamentos e SICOR: o ano novo muda o piso e o filtro, não só a lista --
+
+
+@pytest.mark.parametrize(
+    ("grupo", "esperado"),
+    [
+        ("pagamentos-estabelecimentos-uf", "@trimestre='20271'"),
+        ("pagamentos-cartoes-transacoes", "@trimestre='20271'"),
+        ("pagamentos-meios-mensal", "@AnoMes='202701'"),
+        ("sicor-custeio-municipio-produto", "AnoEmissao%20eq%20'2027'"),
+        ("sicor-municipio-finalidade", "AnoEmissao%20eq%20'2027'"),
+    ],
+)
+def test_odata_funcao_e_sicor_ano_novo_usa_o_piso_e_o_filtro_do_proprio_ano(
+    grupo: str, esperado: str
+) -> None:
+    entradas = catalog._build_odata_entries(grupo, today=D(2027, 1, 15))
+    assert [e.year for e in entradas][-2:] == [2026, 2027]
+    nova = entradas[-1]
+    assert nova.id == f"{grupo}_2027" and esperado in nova.url
+    assert "2027" not in entradas[-2].url
+
+
+def test_agencias_e_dimensao_e_nao_ganha_ano_na_virada() -> None:
+    for hoje in (D(2026, 12, 31), D(2027, 1, 1), D(2028, 2, 1)):
+        (entrada,) = catalog._build_odata_entries("agencias", today=hoje)
+        assert entrada.id == "agencias" and entrada.year is None

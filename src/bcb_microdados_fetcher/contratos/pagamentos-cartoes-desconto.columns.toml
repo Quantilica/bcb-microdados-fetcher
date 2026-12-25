@@ -1,0 +1,73 @@
+# Contrato de colunas do dataset bcb-microdados/pagamentos-cartoes-desconto (taxa de desconto cobrada dos estabelecimentos, por bandeira, função, forma de captura e parcelas).
+# Lido por bcb_microdados_fetcher.lake.contrato(); descreve o JSON anual da função DESCONTODA do serviço Olinda
+# MPV_DadosAbertos v1 (meios de pagamento) e o Parquet tipado que o conversor grava (um por ano, partição ano).
+# O JSON traz os valores já com tipo (número, texto); falha de cast derruba o arquivo (max_invalid_frac = 0).
+
+[dataset]
+id = "pagamentos-cartoes-desconto"
+contract_version = 1
+colunas_extras = "erro"
+max_invalid_frac = 0.0
+
+[[coluna]]
+nome = "ano_trimestre"
+nome_na_fonte = ["trimestre"]
+tipo = "int32"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Trimestre da observação no formato AAAAT (20253 é o 3º trimestre de 2025)."
+
+[[coluna]]
+nome = "nome_bandeira"
+nome_na_fonte = ["bandeira"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Bandeira do cartão, como a fonte publica."
+
+[[coluna]]
+nome = "nome_funcao_cartao"
+nome_na_fonte = ["funcaoCartao"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Função do cartão: Crédito, Débito ou Pré-pago."
+
+[[coluna]]
+nome = "nome_forma_captura"
+nome_na_fonte = ["formacaptura"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Forma de captura da transação, como a fonte publica."
+
+[[coluna]]
+nome = "descricao_parcelas"
+nome_na_fonte = ["numeroparcelas"]
+tipo = "string"
+obrigatoria = true
+chave_cruzamento = true
+descricao = "Faixa de parcelas da transação (1 parcela, 2 e 3 parcelas, 4 a 6 parcelas, 7 ou + parcelas)."
+
+[[coluna]]
+nome = "quantidade_transacoes"
+nome_na_fonte = ["qtdDesconto"]
+tipo = "int64"
+unidade = "transações"
+descricao = "Número de transações a que o desconto se aplica no trimestre."
+
+[[coluna]]
+nome = "valor_transacoes"
+nome_na_fonte = ["valorDesconto"]
+tipo = "decimal(20,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor associado às transações do recorte, no trimestre. O nome na fonte (`valorDesconto`) sugere o desconto cobrado, mas a razão com `quantidade_transacoes` (dezenas de reais por transação) tem a ordem de grandeza do valor transacionado: a interpretação é deduzida e a fonte não a confirma."
+
+[[coluna]]
+nome = "percentual_taxa_media_desconto"
+nome_na_fonte = ["txMediaDesconto"]
+tipo = "float64"
+separador_decimal = "."
+unidade = "% do valor da transação"
+descricao = "Taxa média de desconto cobrada do estabelecimento sobre o valor da transação."
