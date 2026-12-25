@@ -1,0 +1,131 @@
+"""Catálogos sem ano final fixo: SCR.data, Olinda mensal e OData anual na virada.
+
+Congela o relógio (por ``today=`` onde a função aceita e pelo módulo ``catalog`` onde
+ela lê ``date.today()``) em 31/12/2026, 01/01/2027, 15/01/2027 e 2028, e prova que o
+ano ou o mês novo entra no catálogo sem editar código. Sem rede.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import types
+
+import pytest
+
+from bcb_microdados_fetcher import catalog
+from bcb_microdados_fetcher.client import BcbMicrodadosClient
+from bcb_microdados_fetcher.constants import (
+    OLINDA_ODATA_DATASETS,
+    SCR_DATASET,
+    SCR_START_YEAR,
+)
+
+from .test_discovery import FakeHttp
+
+D = dt.date
+
+_OLINDA_INICIO = {g: meta["start"] for g, meta in catalog.OLINDA_GROUPS.items()}
+
+
+def _congela(monkeypatch: pytest.MonkeyPatch, hoje: dt.date) -> None:
+    class _Hoje(dt.date):
+        @classmethod
+        def today(cls) -> _Hoje:
+            return cls(hoje.year, hoje.month, hoje.day)
+
+    monkeypatch.setattr(catalog, "dt", types.SimpleNamespace(date=_Hoje))
+
+
+# --- SCR.data: um ZIP por ano ----
+
+
+@pytest.mark.parametrize(
+    ("hoje", "ultimo"),
+    [
+        (D(2026, 12, 31), 2026),
+        (D(2027, 1, 1), 2027),
+        (D(2027, 1, 15), 2027),
+        (D(2028, 2, 1), 2028),
+    ],
+)
+def test_scr_vai_ate_o_ano_corrente(
+    monkeypatch: pytest.MonkeyPatch, hoje: dt.date, ultimo: int
+) -> None:
+    _congela(monkeypatch, hoje)
+    anos = [e.year for e in catalog._build_scr_entries()]
+    assert anos == list(range(SCR_START_YEAR, ultimo + 1))
+
+
+def test_scr_ano_novo_usa_o_padrao_de_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    _congela(monkeypatch, D(2027, 1, 15))
+    por_ano = {e.year: e for e in catalog._build_scr_entries()}
+    assert por_ano[2027].id == f"{SCR_DATASET}_2027"
+    assert por_ano[2027].url == por_ano[2026].url.replace("2026", "2027")
+
+
+def test_descoberta_do_scr_sonda_o_ano_seguinte_na_virada(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Em janeiro/2027 o HEAD cobre 2027 e 2028; só o que existe entra."""
+    _congela(monkeypatch, D(2027, 1, 15))
+    http = FakeHttp(scr_years=set(range(2012, 2028)), olinda_last=202612)
+    rep = catalog.discover(BcbMicrodadosClient(client=http))  # type: ignore[arg-type]
+    assert [e.year for e in rep.entries[SCR_DATASET]][-2:] == [2026, 2027]
+    # o ano seguinte ao corrente é sondado e fica de fora enquanto responde 404
+    assert any("2028" in url for url in http.heads)
+    assert not any(e.year == 2028 for e in rep.entries[SCR_DATASET])
+
+
+# --- Olinda mensal (Pix e SCR por sub-região): um JSON por mês ----
+
+
+@pytest.mark.parametrize("grupo", sorted(_OLINDA_INICIO))
+def test_olinda_mensal_cruza_o_ano_sem_pular_mes(grupo: str) -> None:
+    def meses(hoje: dt.date) -> list[tuple[int, int]]:
+        return [
+            (e.year, e.month)
+            for e in catalog._build_olinda_entries(grupo, today=hoje)
+            if e.year is not None and e.month is not None
+        ]
+
+    dezembro = meses(D(2026, 12, 31))
+    janeiro = meses(D(2027, 1, 1))
+    assert dezembro[0] == _OLINDA_INICIO[grupo]
+    assert dezembro[-1] == (2026, 12)
+    assert janeiro == [*dezembro, (2027, 1)]
+    assert meses(D(2027, 1, 15))[-1] == (2027, 1)
+    assert meses(D(2028, 2, 1))[-1] == (2028, 2)
+    assert len(meses(D(2028, 2, 1))) == len(set(meses(D(2028, 2, 1))))
+
+
+@pytest.mark.parametrize("grupo", sorted(_OLINDA_INICIO))
+def test_olinda_mes_novo_usa_o_padrao_de_id_e_url(grupo: str) -> None:
+    entrada = catalog._build_olinda_entries(grupo, today=D(2027, 1, 15))[-1]
+    assert entrada.id == f"{grupo}_2027-01"
+    assert "202701" in entrada.url
+
+
+# --- OData (Focus e juros): um arquivo por ano ----
+
+_ANUAIS = sorted(g for g, s in OLINDA_ODATA_DATASETS.items() if s.key is not None)
+
+
+@pytest.mark.parametrize("grupo", _ANUAIS)
+def test_odata_anual_vai_ate_o_ano_corrente(grupo: str) -> None:
+    inicio = OLINDA_ODATA_DATASETS[grupo].start_year
+    assert inicio is not None
+
+    def anos(hoje: dt.date) -> list[int | None]:
+        return [e.year for e in catalog._build_odata_entries(grupo, today=hoje)]
+
+    assert anos(D(2026, 12, 31)) == list(range(inicio, 2027))
+    assert anos(D(2027, 1, 1)) == list(range(inicio, 2028))
+    assert anos(D(2027, 1, 15)) == list(range(inicio, 2028))
+    assert anos(D(2028, 2, 1)) == list(range(inicio, 2029))
+
+
+def test_odata_ano_novo_filtra_pelo_proprio_ano() -> None:
+    grupo = _ANUAIS[0]
+    entrada = catalog._build_odata_entries(grupo, today=D(2027, 1, 15))[-1]
+    assert entrada.id == f"{OLINDA_ODATA_DATASETS[grupo].dataset}_2027"
+    assert "2027-" in entrada.url and "2026-" not in entrada.url
