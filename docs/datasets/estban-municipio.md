@@ -198,7 +198,8 @@ estban = pl.scan_parquet(
 )
 por_uf = (
     estban.filter(
-        (pl.col("competencia") == pl.date(2025, 6, 1)) & pl.col("codigo_verbete").is_in(["160", "420"])
+        (pl.col("competencia") == pl.date(2025, 6, 1))
+        & pl.col("codigo_verbete").is_in(["160", "420"])
     )
     .group_by("sigla_uf", "codigo_verbete")
     .agg((pl.col("valor").sum().cast(pl.Float64) / 1e9).alias("bi"))

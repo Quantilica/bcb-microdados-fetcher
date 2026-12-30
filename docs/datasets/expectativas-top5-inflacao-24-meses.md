@@ -120,7 +120,7 @@ ultimo = df.select(pl.col("data_expectativa").max()).collect().item()
 serie = (
     df.filter(
         (pl.col("indicador") == "IPCA")
-        & (pl.col("suavizada") == "N")
+        & ~pl.col("suavizada")
         & (pl.col("tipo_calculo") == "LONGO_PRAZO")
         & (pl.col("data_expectativa") >= pl.date(ultimo.year, 1, 1))
     )

@@ -139,9 +139,14 @@ import polars as pl
 scr = pl.scan_parquet("lake/bcb-microdados/scr/**/*.parquet", hive_partitioning=True)
 inad = (
     scr.group_by("ano", "mes", "tipo_cliente")
-    .agg(pl.col("valor_carteira_ativa").sum(), pl.col("valor_carteira_inadimplencia").sum())
+    .agg(
+        pl.col("valor_carteira_ativa").sum(),
+        pl.col("valor_carteira_inadimplencia").sum(),
+    )
     .with_columns(
-        (pl.col("valor_carteira_inadimplencia") / pl.col("valor_carteira_ativa")).alias("taxa")
+        (pl.col("valor_carteira_inadimplencia") / pl.col("valor_carteira_ativa")).alias(
+            "taxa"
+        )
     )
     .sort("ano", "mes", "tipo_cliente")
     .collect()

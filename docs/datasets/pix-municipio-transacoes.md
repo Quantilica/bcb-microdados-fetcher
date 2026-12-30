@@ -138,7 +138,9 @@ por_uf = (
     pix.filter((mes == ultimo) & pl.col("codigo_municipio_ibge").is_not_null())
     .group_by("nome_uf")
     .agg(
-        (pl.col("quantidade_pagador_pf") + pl.col("quantidade_pagador_pj")).sum().alias("transacoes"),
+        (pl.col("quantidade_pagador_pf") + pl.col("quantidade_pagador_pj"))
+        .sum()
+        .alias("transacoes"),
         (pl.col("valor_pagador_pf") + pl.col("valor_pagador_pj")).sum().alias("valor"),
     )
     .sort("transacoes", descending=True)

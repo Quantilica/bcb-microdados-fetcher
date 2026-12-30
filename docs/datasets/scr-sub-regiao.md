@@ -127,7 +127,9 @@ sub = pl.scan_parquet(
 )
 pf = (
     sub.filter(
-        (pl.col("ano") == 2026) & (pl.col("mes") == 6) & (pl.col("tipo_cliente") == "PF")
+        (pl.col("ano") == 2026)
+        & (pl.col("mes") == 6)
+        & (pl.col("tipo_cliente") == "PF")
     )
     .group_by("codigo_sub_regiao")
     .agg(

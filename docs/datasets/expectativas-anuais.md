@@ -119,7 +119,7 @@ df = pl.scan_parquet(
     "lake/bcb-microdados/expectativas-anuais/**/*.parquet", hive_partitioning=True
 )
 ultimo = df.select(pl.col("data_expectativa").max()).collect().item()
-alvo = str(ultimo.year + 1)
+alvo = ultimo.year + 1
 serie = (
     df.filter(
         (pl.col("indicador") == "IPCA")

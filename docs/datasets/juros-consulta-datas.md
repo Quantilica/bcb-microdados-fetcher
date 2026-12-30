@@ -90,7 +90,8 @@ import polars as pl
 
 df = pl.read_parquet("lake/bcb-microdados/juros-consulta-datas/*.parquet")
 janelas = df.filter(
-    (pl.col("tipo_modalidade") == "D") & (pl.col("data_inicio_periodo").dt.year() == 2026)
+    (pl.col("tipo_modalidade") == "D")
+    & (pl.col("data_inicio_periodo").dt.year() == 2026)
 ).height
 ```
 

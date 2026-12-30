@@ -122,7 +122,10 @@ ag = pl.scan_parquet(
     "lake/bcb-microdados/estban-agencia/**/*.parquet", hive_partitioning=True
 )
 agencias = (
-    ag.filter((pl.col("competencia") == pl.date(2025, 6, 1)) & (pl.col("codigo_verbete") == "399"))
+    ag.filter(
+        (pl.col("competencia") == pl.date(2025, 6, 1))
+        & (pl.col("codigo_verbete") == "399")
+    )
     .group_by("cnpj_basico", "nome_instituicao")
     .agg(pl.col("cnpj_agencia").n_unique().alias("agencias"))
     .sort("agencias", descending=True)

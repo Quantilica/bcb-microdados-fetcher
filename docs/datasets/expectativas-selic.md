@@ -119,7 +119,9 @@ df = pl.scan_parquet(
 )
 ultimo = df.select(pl.col("data_expectativa").max()).collect().item()
 curva = (
-    df.filter((pl.col("data_expectativa") == ultimo) & (pl.col("codigo_base_calculo") == "1"))
+    df.filter(
+        (pl.col("data_expectativa") == ultimo) & (pl.col("codigo_base_calculo") == "1")
+    )
     .select("reuniao", "mediana", "quantidade_respondentes")
     .collect()
 )
