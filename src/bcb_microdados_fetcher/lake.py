@@ -27,8 +27,6 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
-from functools import cache
-from importlib import resources
 from pathlib import Path
 from typing import Any, cast
 
@@ -44,6 +42,7 @@ try:
         origin_matches,
         sha256_file,
     )
+    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
     from quantilica.analytics.lake_nomes import chave_de_casamento
     from quantilica.analytics.lake_tipos import TiposError, conform_polars
     from quantilica.analytics.schema import DataContract, parse_type
@@ -139,13 +138,10 @@ COSIF_PARTITION_KEYS = ["segmento", "ano", "mes"]
 #: esquema de colunas e a do contrato (``contrato("cosif").version``).
 COSIF_CONVERTER_VERSION = "2"
 CONTRACTS_PACKAGE = "bcb_microdados_fetcher"
-CONTRACTS_DIR = "contratos"
-CONTRACT_SUFFIX = ".columns.toml"
 _CHUNK = 1 << 20
 _CONVERTER = f"bcb-microdados-fetcher {__version__}"
 
 
-@cache
 def contrato(dataset_id: str) -> DataContract:
     """Contrato de colunas empacotado de ``dataset_id`` (em cache).
 
@@ -156,27 +152,11 @@ def contrato(dataset_id: str) -> DataContract:
         FileNotFoundError: O dataset não tem contrato empacotado.
         ContratoInvalido: O contrato quebra as regras de um contrato tipado.
     """
-    resource = (
-        resources.files(CONTRACTS_PACKAGE)
-        / CONTRACTS_DIR
-        / f"{dataset_id}{CONTRACT_SUFFIX}"
-    )
-    if not resource.is_file():
-        raise FileNotFoundError(
-            f"sem contrato de colunas empacotado para {dataset_id!r}"
-        )
-    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
+    return load_packaged_contract(CONTRACTS_PACKAGE, dataset_id)
 
 
-def _uma_linha(exc: BaseException, limite: int = 900) -> str:
-    """A mensagem de erro em uma linha, sem perder a coluna e os exemplos do motor.
-
-    O motor lista a coluna, a contagem e os exemplos nas linhas depois da primeira;
-    ficar só com a primeira esconderia qual coluna quebrou.
-    """
-    partes = [linha.strip() for linha in str(exc).splitlines() if linha.strip()]
-    texto = " ".join(partes) if partes else repr(exc)
-    return texto if len(texto) <= limite else texto[: limite - 1] + "…"
+#: Corte, em caracteres, da mensagem de erro no relatório da conversão.
+ERROR_LIMIT = 900
 
 
 def _aviso(arquivo: str, falhas: dict[str, int]) -> str:
@@ -522,7 +502,7 @@ def _convert_members(
         except Exception as exc:
             res.errors.append(
                 f"Erro ao converter {label} {shown} em {raw_file.name}: "
-                f"{_uma_linha(exc)}"
+                f"{one_line(exc, ERROR_LIMIT)}"
             )
 
 
@@ -1024,7 +1004,8 @@ class BcbMicrodadosLakeConverter:
             )
         except Exception as exc:
             res.errors.append(
-                f"Erro ao converter {dataset} {raw_file.name}: {_uma_linha(exc)}"
+                f"Erro ao converter {dataset} {raw_file.name}: "
+                f"{one_line(exc, ERROR_LIMIT)}"
             )
             return
         if written.status == "skipped":
@@ -1074,7 +1055,8 @@ class BcbMicrodadosLakeConverter:
             )
         except Exception as exc:
             res.errors.append(
-                f"Erro ao converter {spec.dataset} {raw_file.name}: {_uma_linha(exc)}"
+                f"Erro ao converter {spec.dataset} {raw_file.name}: "
+                f"{one_line(exc, ERROR_LIMIT)}"
             )
             return
         if written.status == "skipped":
@@ -1115,7 +1097,8 @@ class BcbMicrodadosLakeConverter:
             )
         except Exception as exc:
             res.errors.append(
-                f"Erro ao converter {spec.dataset} {raw_file.name}: {_uma_linha(exc)}"
+                f"Erro ao converter {spec.dataset} {raw_file.name}: "
+                f"{one_line(exc, ERROR_LIMIT)}"
             )
             return
         if written.status == "skipped":
@@ -1242,7 +1225,7 @@ class BcbMicrodadosLakeConverter:
             except Exception as exc:
                 res.errors.append(
                     f"Erro ao converter ESTBAN {shown} em {raw_file.name}: "
-                    f"{_uma_linha(exc)}"
+                    f"{one_line(exc, ERROR_LIMIT)}"
                 )
 
         # Só depois de todos os membros do bruto no lake, sem erro: um membro que
@@ -1621,7 +1604,7 @@ def _convert_cosif_groups(
             except Exception as exc:
                 res.errors.append(
                     f"Erro ao converter COSIF {shown} em {raw_file.name}: "
-                    f"{_uma_linha(exc)}"
+                    f"{one_line(exc, ERROR_LIMIT)}"
                 )
                 inspection_failed = True
                 continue
@@ -1688,7 +1671,7 @@ def _convert_cosif_groups(
             except Exception as exc:
                 partitions_done[target] = (keep, False)
                 res.errors.append(
-                    f"Erro ao converter COSIF {group_key}: {_uma_linha(exc)}"
+                    f"Erro ao converter COSIF {group_key}: {one_line(exc, ERROR_LIMIT)}"
                 )
                 continue
             _legacy_cosif_cleanup(writer.dataset_dir, group)
