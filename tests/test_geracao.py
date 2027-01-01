@@ -254,9 +254,12 @@ def _sync_estban(
 
     from typer.testing import CliRunner
 
+    from bcb_microdados_fetcher import catalog
     from bcb_microdados_fetcher.plugin import app
 
     monkeypatch.setattr(fetcher, "list_datasets", lambda _g: [dict(_ENTRADA)])
+    # a descoberta fica desligada nos testes, e o host a contaria como falha
+    monkeypatch.setattr(catalog, "_REPORT", catalog.DiscoveryReport())
     cliente = _servidor_geracao_antiga(corpo, [])
     monkeypatch.setattr(fetcher, "client", cliente)
     resumo = tmp_path / "summary.json"

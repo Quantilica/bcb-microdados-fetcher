@@ -52,7 +52,6 @@ def servidor(monkeypatch: pytest.MonkeyPatch) -> FakeOlinda:
     )
     monkeypatch.setattr(fetcher, "client", cliente)
     monkeypatch.setattr(fetcher, "hoje", lambda: HOJE)
-    monkeypatch.setattr(fetcher, "_falhas_descoberta", {})
     monkeypatch.setattr(fetcher, "_odata_pulados", {})
     return fake
 

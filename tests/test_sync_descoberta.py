@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from quantilica.cli import discovery
 from quantilica.cli.sdk import FetcherApp
 from typer.testing import CliRunner
 
@@ -15,15 +16,9 @@ from bcb_microdados_fetcher import catalog
 from bcb_microdados_fetcher.constants import ESTBAN_IDENTIFICADOR
 from bcb_microdados_fetcher.plugin import app, fetcher
 
-from .test_discovery import _api_listagem
+from .test_discovery import _api, _api_listagem
 
 runner = CliRunner()
-
-
-@pytest.fixture(autouse=True)
-def _estado_limpo() -> None:
-    """O app é um singleton: ``list``/``check`` de outros testes anotam falhas."""
-    fetcher._falhas_descoberta.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -60,8 +55,8 @@ def test_falha_de_descoberta_vai_ao_log_em_error(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     _descoberta(monkeypatch, no_conteudo={ESTBAN_IDENTIFICADOR})
-    with caplog.at_level(logging.ERROR, logger="bcb_microdados_fetcher.plugin"):
-        fetcher.listar_grupo("estban")
+    with caplog.at_level(logging.ERROR, logger="quantilica.cli.discovery"):
+        discovery.list_group(fetcher, "estban", tolerant=False)
     registros = [r for r in caplog.records if r.levelno == logging.ERROR]
     # o apelido reúne os dois grupos da ESTBAN: uma falha por grupo
     assert len(registros) == 2
@@ -149,15 +144,50 @@ def test_descoberta_desligada_nao_deixa_estban_sair_0(
     assert "descoberta desligada" in resumo["errors"][0]["message"]
 
 
-def test_falha_nao_vaza_para_o_download_seguinte(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_falha_nao_vaza_para_o_comando_seguinte(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _descoberta(monkeypatch, no_conteudo={ESTBAN_IDENTIFICADOR})
-    fetcher.listar_grupo("estban")
-    assert fetcher._falhas_descoberta
-    fetcher.download_datasets([], tmp_path)
-    assert fetcher._falhas_descoberta == {}
-    assert fetcher.download_datasets([], tmp_path) == (0, 0, [])
+    discovery.list_group(fetcher, "estban", tolerant=False)
+    assert [i for i, _ in discovery.take_errors(fetcher)] == ESTBAN_ERROS
+    assert discovery.take_errors(fetcher) == []
+
+
+@pytest.mark.parametrize("comando", ["sync", "pipeline"])
+@pytest.mark.parametrize("grupos", [("scr", "estban"), ("estban",)])
+def test_dry_run_com_falha_de_descoberta_sai_1(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    comando: str,
+    grupos: tuple[str, ...],
+    _download_simulado: list[str],
+) -> None:
+    _descoberta(monkeypatch, no_conteudo={ESTBAN_IDENTIFICADOR})
+    resumo = tmp_path / "resumo.json"
+    argv = [comando, *grupos, "-o", str(tmp_path), "--dry-run"]
+    if comando == "pipeline":
+        argv += ["--lake", str(tmp_path / "lake")]
+    res = runner.invoke(app, [*argv, "--summary-json", str(resumo)])
+    assert res.exit_code == 1
+    assert not _download_simulado
+    dados = json.loads(resumo.read_text())
+    assert dados["status"] == "failed"
+    assert [e["id"] for e in dados["errors"]] == ESTBAN_ERROS
+
+
+def test_mensagem_do_erro_traz_todas_as_causas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seis pastas do COSIF falham: nenhuma causa é cortada da mensagem."""
+    monkeypatch.setattr(catalog, "_REPORT", catalog.discover(_api()))
+    res, resumo = _sync(tmp_path, "cosif")
+    assert res.exit_code == 3
+    assert resumo is not None
+    (erro,) = resumo["errors"]
+    causas = catalog.group_failures("cosif")
+    assert len(causas) == 6
+    discovery.list_group(fetcher, "cosif", tolerant=False)
+    assert discovery.take_errors(fetcher) == [(erro["id"], "; ".join(causas))]
 
 
 def test_check_com_falha_de_descoberta_sai_1_e_nao_grava_plano(
@@ -165,13 +195,19 @@ def test_check_com_falha_de_descoberta_sai_1_e_nao_grava_plano(
 ) -> None:
     """Modo de plano: sem isto o ``check`` saía 0 e o ``sync --from-plan`` também."""
     _descoberta(monkeypatch, no_conteudo={ESTBAN_IDENTIFICADOR})
+    # sem rede: se o check não abortar, o teste falha aqui em vez de pedir à fonte
+    verificadas: list[str] = []
+    monkeypatch.setattr(
+        FetcherApp, "check_entry", lambda self, e, d: verificadas.append(e["id"])
+    )
     plano = tmp_path / "plano.json"
     res = runner.invoke(
         app, ["check", "-o", str(tmp_path / "bruto"), "--out", str(plano)]
     )
+    assert verificadas == []
     assert res.exit_code == 1
     assert not plano.exists()
-    assert fetcher._falhas_descoberta == {}  # consumidas
+    assert discovery.take_errors(fetcher) == []  # consumidas
 
 
 def test_dois_processos_check_e_sync_from_plan(
@@ -196,7 +232,7 @@ def test_dois_processos_check_e_sync_from_plan(
     )
     assert res.exit_code == 0 and plano.exists()
 
-    fetcher._falhas_descoberta.clear()  # outro processo: estado novo
+    discovery.reset(fetcher)  # outro processo: estado novo
     monkeypatch.setattr(catalog, "_REPORT", None)
     res = runner.invoke(
         app, ["sync", "--from-plan", str(plano), "--force", "-o", str(tmp_path)]
