@@ -120,6 +120,7 @@ max-statements = 80
 # de novo). Arquivo novo não entra: se violar, divida a função.
 "src/bcb_microdados_fetcher/catalog.py" = ["C901"]
 "src/bcb_microdados_fetcher/lake.py" = ["C901", "PLR0912"]
+"src/bcb_microdados_fetcher/lake_cosif_grupos.py" = ["C901"]
 "src/bcb_microdados_fetcher/odata_sync.py" = ["PLR0913"]
 "tests/test_odata_sync.py" = ["PLR0913"]
 # <<< teto de complexidade

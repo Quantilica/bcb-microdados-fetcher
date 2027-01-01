@@ -20,6 +20,8 @@ from quantilica.analytics.lake_audit import lake_audit
 import bcb_microdados_fetcher.lake as lake_mod
 from bcb_microdados_fetcher.lake import converter
 
+from .lake_modulos import remendar
+
 SOURCE = "bcb-microdados"
 
 _CAB_AG = (
@@ -132,7 +134,7 @@ def test_a_auditoria_do_teste_acusa_a_duplicata(
     raiz, estban, lake = _fontes(tmp_path)
     _csv_solto(estban, "20230807")
     converter.convert(raiz, lake)
-    monkeypatch.setattr(lake_mod, "_drop_superseded", lambda *a, **k: [])
+    remendar(monkeypatch, "_drop_superseded", lambda *a, **k: [])
     _zip(estban, "20261123")
     converter.convert(raiz, lake)
     assert len(_parquets(lake)) == 2

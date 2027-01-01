@@ -25,6 +25,7 @@ import bcb_microdados_fetcher.lake as lake_mod  # noqa: E402
 from bcb_microdados_fetcher.lake import converter  # noqa: E402
 
 from .lake_fixtures import build_raw  # noqa: E402
+from .lake_modulos import remendar  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures" / "olinda"
 N_COSIF = 10  # membros com dados em lake_fixtures.PLANO (o marcador não conta)
@@ -69,7 +70,7 @@ def leituras(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             vistas.append(f"{_n}:{Path(args[0]).name}")
             return _o(*args, **kwargs)
 
-        monkeypatch.setattr(lake_mod, nome, espia)
+        remendar(monkeypatch, nome, espia)
     return vistas
 
 
@@ -373,7 +374,7 @@ def test_sha256_com_erro_de_es_no_csv_solto_vira_erro_da_tarefa(
             raise OSError(5, "Input/output error")
         return original(path)
 
-    monkeypatch.setattr(lake_mod, "sha256_file", sha)
+    remendar(monkeypatch, "sha256_file", sha)
     monkeypatch.setattr(analytics_lake, "sha256_file", sha)
 
     res = converter.convert(raw, lake, datasets=["scr"])  # não levanta
@@ -437,7 +438,7 @@ def test_cosif_converter_version_nova_reconverte(
     raw, lake = tmp_path / "raw", tmp_path / "lake"
     build_raw(raw)
     converter.convert(raw, lake, datasets=["cosif"])
-    monkeypatch.setattr(lake_mod, "COSIF_CONVERTER_VERSION", "3")
+    remendar(monkeypatch, "COSIF_CONVERTER_VERSION", "3")
 
     r2 = converter.convert(raw, lake, datasets=["cosif"])
     assert (r2.converted, r2.errors) == (N_COSIF, [])
@@ -475,8 +476,8 @@ def test_versao_nova_do_contrato_reconverte_uma_vez(
     assert _versao_de_contrato(lake, alvos[0]) == {"2"}
 
     original = lake_mod.contrato
-    monkeypatch.setattr(
-        lake_mod,
+    remendar(
+        monkeypatch,
         "contrato",
         lambda dataset_id: dataclasses.replace(original(dataset_id), version=3),
     )

@@ -40,6 +40,7 @@ from .lake_fixtures import (  # noqa: E402
     contagem_de_arquivos,
     snapshot,
 )
+from .lake_modulos import remendar  # noqa: E402
 
 N_MEMBROS = 10
 
@@ -107,7 +108,7 @@ def decodificacoes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             vistas.append(name)
         return original(csv_path, name)
 
-    monkeypatch.setattr(lake_mod, "_cosif_build", espiar)
+    remendar(monkeypatch, "_cosif_build", espiar)
     return vistas
 
 
