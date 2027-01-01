@@ -61,7 +61,7 @@ def _legacy_convert(raw: Path, lake: Path) -> None:
     for raw_file in sorted(select_current(list(raw.rglob("*.zip")))):
         for name in lake_mod._iter_members(raw_file):
             shown = name or raw_file.name
-            with lake_mod._member_as_utf8(raw_file, name, "cp1252") as csv_path:
+            with lake_mod.membro_em_utf8(raw_file, name, "cp1252") as csv_path:
                 built = lake_mod._cosif_build(csv_path, shown)
                 if built is None:
                     continue

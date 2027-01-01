@@ -1,6 +1,6 @@
 [project]
 name = "bcb-microdados-fetcher"
-version = "0.10.0"
+version = "0.10.2"
 description = "Coletor e conversor Lake Hive de dados abertos do Banco Central (SCR, ESTBAN, COSIF, Pix, expectativas do Focus e taxas de juros)"
 readme = "README.md"
 authors = [
@@ -25,7 +25,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "quantilica-core>=0.38.0",
+    # 0.40.0: quantilica.core.standalone, lazy_convert e testing.
+    # 0.43.0: quantilica.core.catalog.
+    # 0.45.0: a CLI autônoma expande os argumentos no Windows.
+    "quantilica-core>=0.45.0",
 ]
 
 [project.optional-dependencies]
@@ -34,7 +37,9 @@ analysis = [
     # O conversor usa o contrato de colunas tipado (DataContract.from_toml, conform_polars
     # e write_polars(contract=)) e, nos grupos, write_group(schema=...) para a coluna que
     # o membro omite, comportamento do quantilica-analytics 0.24.0.
-    "quantilica-analytics>=0.24.0",
+    # 0.25.0: quantilica.analytics.lake_comum (load_packaged_contract, one_line).
+    # 0.32.0: quantilica.analytics.lake_comum (membros_csv, membro_em_utf8, nome_simples).
+    "quantilica-analytics>=0.32.0",
 ]
 
 [project.urls]
@@ -63,7 +68,7 @@ dev = [
     "pytest>=8.0.0",
     "pytest-cov",
     "quantilica-cli>=0.33.0",
-    "quantilica-core[docs]>=0.38.0",
+    "quantilica-core[docs]>=0.45.0",
     "typer>=0.15.4",
     "rich>=13.0.0",
 ]

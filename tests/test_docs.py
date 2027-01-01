@@ -11,13 +11,6 @@ DOCS = Path(__file__).parents[1] / "docs"
 PREFIXOS = ("expectativas-", "juros-")
 
 
-def test_documentacao_dos_dados() -> None:
-    """Modo estrito: as regras de identificador valem como erro, sem avisos."""
-    docs.assert_fetcher_docs(
-        DOCS, converter.datasets(), converter.source_id, strict=True
-    )
-
-
 def test_documentacao_sem_avisos_nem_erros() -> None:
     assert (
         docs.check_fetcher_docs(DOCS, converter.datasets(), converter.source_id) == []
