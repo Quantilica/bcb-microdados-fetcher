@@ -223,10 +223,12 @@ def test_documento_do_servico_conferido_sem_falha_nem_aviso() -> None:
 
 
 def test_conjunto_declarado_que_sumiu_do_servico_e_falha_do_grupo(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake = _fake_servicos(sem="ExpectativasMercadoSelic")
-    rep = catalog.discover(_api(fake), scr=False, odata_services=True)
+    with caplog.at_level("WARNING", logger="bcb_microdados_fetcher.catalog"):
+        rep = catalog.discover(_api(fake), scr=False, odata_services=True)
+    assert "não lista mais o conjunto ExpectativasMercadoSelic" in caplog.text
     (falha,) = rep.group_failures("expectativas-selic")
     assert "expectativas/ExpectativasMercadoSelic" in falha and "ausente" in falha
     assert [f[0] for f in _falhas(rep)] == ["expectativas-selic"]

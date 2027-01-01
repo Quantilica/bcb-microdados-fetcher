@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import datetime as dt
-import logging
 import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
-import typer
-from quantilica.cli.sdk import CheckPlan, CheckPlanItem, FetcherApp, make_resolve_groups
+from quantilica.cli.discovery import DiscoveryFailure, DiscoverySpec
+from quantilica.cli.sdk import CheckPlanItem, FetcherApp, make_resolve_groups
 from quantilica.core.http import HttpClient
 from quantilica.core.lazy_convert import lazy_lake_convert
 from quantilica.core.registry import FetcherInfo
@@ -28,8 +27,6 @@ from .odata_sync import (
     vigente_da_entrada,
 )
 from .storage import DataRepository
-
-logger = logging.getLogger(__name__)
 
 #: motivo (``skip-up-to-date``) do ``check`` para a geração já descartada.
 MOTIVO_GERACAO_DESCARTADA = "geracao-descartada"
@@ -61,15 +58,10 @@ class BcbMicrodadosApp(FetcherApp):
     """``FetcherApp`` do BCB.
 
     - Descarta download com data de geração anterior à da versão vigente.
-    - Faz a falha de descoberta de um grupo pedido (listagem do ESTBAN ou do COSIF
-      fora do ar, ``identificador`` mudado, formato novo) contar como erro do
-      ``sync``: sem isso o grupo ficava sem arquivo e a saída era 0.
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        #: grupo -> falhas de descoberta vistas ao listar os grupos pedidos.
-        self._falhas_descoberta: dict[str, list[str]] = {}
         #: caminhos devolvidos por downloads cuja geração foi descartada; o
         #: gancho ``download_skip_reason`` os consome (threads de ``sync``).
         self._descartados: set[Path] = set()
@@ -78,44 +70,6 @@ class BcbMicrodadosApp(FetcherApp):
         self._odata_pulados: dict[Path, str] = {}
         #: hoje (os testes trocam), para a janela de rebaixa e o congelamento.
         self.hoje: Callable[[], dt.date] = dt.date.today
-        self.list_datasets = self.listar_grupo
-
-    def listar_grupo(self, group: str) -> list[dict[str, Any]]:
-        """``list_datasets`` que anota as falhas de descoberta do grupo pedido."""
-        entries = list_datasets(group)
-        for canon in resolve_group(group) or [group]:
-            falhas = group_failures(canon)
-            if falhas:
-                self._falhas_descoberta[canon] = falhas
-                for falha in falhas:
-                    logger.error("BCB: descoberta do grupo %s falhou: %s", canon, falha)
-            else:
-                self._falhas_descoberta.pop(canon, None)
-        return entries
-
-    def check_datasets(
-        self,
-        entries: list[dict[str, Any]],
-        output_dir: Path,
-        workers: int = 4,
-    ) -> CheckPlan:
-        """Verifica o frescor; com falha de descoberta num grupo pedido, sai 1.
-
-        Na coleta em modo de plano o ``check`` e o ``sync --from-plan`` são
-        processos separados, e o segundo não lista grupo: a falha de descoberta só
-        chega ao código de saída se o ``check`` falhar. Sem plano gravado, quem
-        opera cai no ``sync`` completo, que conta ``descoberta:<grupo>`` e sai 3 ou 1.
-        """
-        falhas, self._falhas_descoberta = self._falhas_descoberta, {}
-        if falhas:
-            for grupo, causas in sorted(falhas.items()):
-                logger.error(
-                    "BCB: check abortado, descoberta do grupo %s falhou: %s",
-                    grupo,
-                    "; ".join(causas),
-                )
-            raise typer.Exit(1)
-        return super().check_datasets(entries, output_dir, workers)
 
     def check_entry(self, entry: dict[str, Any], output_dir: Path) -> CheckPlanItem:
         """Veredito do host, com o motivo ``geracao-descartada`` quando cabe.
@@ -212,30 +166,6 @@ class BcbMicrodadosApp(FetcherApp):
                 self._odata_pulados[outcome.path] = motivo
         return outcome.path
 
-    def download_datasets(
-        self,
-        entries: list[dict[str, Any]],
-        output_dir: Path,
-        workers: int = 4,
-        *,
-        force: bool = False,
-    ) -> tuple[int, int, list[tuple[str, str]]]:
-        """Baixa as entradas e soma, aos erros, as falhas de descoberta pendentes.
-
-        Cada grupo com falha de descoberta entra como um erro ``descoberta:<grupo>``
-        com as causas: o ``sync`` sai 3 (algo baixou) ou 1 (nada baixou) e o
-        ``--summary-json`` traz o grupo e a causa.
-        """
-        falhas, self._falhas_descoberta = self._falhas_descoberta, {}
-        downloaded, total, errors = super().download_datasets(
-            entries, output_dir, workers, force=force
-        )
-        erros_descoberta = [
-            (f"descoberta:{grupo}", "; ".join(causas))
-            for grupo, causas in sorted(falhas.items())
-        ]
-        return downloaded, total + len(erros_descoberta), errors + erros_descoberta
-
     def _download_file(self, url: str, output: Path, *args: Any, **kwargs: Any) -> Path:
         saved = Path(super()._download_file(url, output, *args, **kwargs))
         final = manter_geracao_vigente(saved)
@@ -283,6 +213,30 @@ fetcher = BcbMicrodadosApp(
     default_output=Path("/data/bcb-microdados"),
     freshness_policy=FreshnessPolicy.HEAD_FALLBACK_GET,
     client=bcb_client(),
+)
+
+
+def _falhas_de_descoberta(grupo: str) -> list[DiscoveryFailure]:
+    """Falhas de descoberta do grupo canônico, no formato do gancho do host.
+
+    O catálogo entrega cada falha já como ``item: causa``.
+    """
+    return [
+        DiscoveryFailure(group=grupo, item="", error=f) for f in group_failures(grupo)
+    ]
+
+
+# Listagem do ESTBAN ou do COSIF que falha conta como erro do ``sync`` (3 ou 1).
+# O ``check`` sai 1 sem gravar plano: ``check`` e ``sync --from-plan`` são
+# processos separados e o segundo não lista grupo; sem plano, quem opera cai no
+# ``sync`` completo, que conta ``descoberta:<grupo>``.
+fetcher.discovery_report(
+    DiscoverySpec(
+        failures=_falhas_de_descoberta,
+        groups=lambda grupo: resolve_group(grupo) or [grupo],
+        on_check="abort",
+        max_causes=None,
+    )
 )
 
 
