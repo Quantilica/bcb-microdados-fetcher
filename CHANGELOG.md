@@ -13,8 +13,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Alterado
 
-- **`sync --dry-run` e `pipeline --dry-run` passam a sair com erro quando a listagem da fonte falha, no todo ou em parte.** O resumo (e o `--summary-json`) conta e lista as falhas, com `status` `failed`. Antes, a falha parcial terminava com código 0. O `sync`, o `check` e o `list` mantêm os códigos de saída, os itens baixados e os pedidos à fonte.
-- As linhas de log de falha de descoberta passam a ser escritas pela `quantilica-cli` e começam por `bcb-microdados:` (antes, `BCB:`); o `list` deixa de escrevê-las.
+- **`sync --dry-run` e `pipeline --dry-run` passam a sair com erro quando a listagem da fonte falha, no todo ou em parte.** O resumo (e o `--summary-json`) conta e lista as falhas, com `status` `failed`. Antes, a falha parcial terminava com código 0. Com `BCB_DISCOVER=0`, a simulação de um grupo que só existe pela descoberta (ESTBAN e COSIF) também sai com erro, como o `sync` já saía. O `sync`, o `check` e o `list` mantêm os códigos de saída, os itens baixados e os pedidos à fonte.
+- As linhas de log de falha de descoberta passam a ser escritas pela `quantilica-cli` e começam por `bcb-microdados:` (antes, `BCB:`). O `list` deixa de escrevê-las e passa a avisar (`BCB:`, nível de aviso) da listagem que falhou, do conjunto que sumiu do serviço e do grupo sem catálogo porque a descoberta está desligada.
 - A coleta de falhas de descoberta passa a usar o gancho do host; o plugin exige `quantilica-cli>=0.39.0` (com uma versão anterior à 0.38.1, que não tem o gancho, o host avisa da falha ao carregar o plugin e o comando deste coletor não aparece).
 
 ## [0.10.2] - 2027-01-01

@@ -517,6 +517,9 @@ def _check_odata_services(api: BcbMicrodadosClient, report: DiscoveryReport) -> 
         declared = {d.entity_set: d.dataset for d in meta["datasets"]}
         ignored = meta.get("ignored", frozenset())
         for missing in sorted(set(declared) - published):
+            logger.warning(
+                "BCB: %s não lista mais o conjunto %s, declarado", servico, missing
+            )
             report.fail(
                 declared[missing],
                 f"{servico}/{missing}",
@@ -739,6 +742,11 @@ def _group_entries(group: str) -> list[dict[str, Any]]:
         or _REPORT.entries.get(group)
     ):
         return [e.to_dict() for e in _REPORT.entries.get(group, [])]
+    if _REPORT is None and group in _GRUPOS_SO_POR_DESCOBERTA:
+        # o ``list`` não passa pelo gancho do host: sem isto sairia vazio e mudo.
+        logger.warning(
+            "BCB: %s sem catálogo: descoberta desligada (BCB_DISCOVER)", group
+        )
     return list(GROUPS[group]["entries"])
 
 

@@ -259,3 +259,27 @@ def test_check_so_olha_os_grupos_pedidos(
     _descoberta(monkeypatch, no_conteudo={ESTBAN_IDENTIFICADOR})
     res = runner.invoke(app, ["check", "cosif", "-o", str(tmp_path)])
     assert res.exit_code == 0
+
+
+def test_list_com_a_descoberta_desligada_avisa_dos_grupos_sem_catalogo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O ``list`` não passa pelo gancho do host: o aviso vem do catálogo."""
+    monkeypatch.setattr(catalog, "_REPORT", None)  # BCB_DISCOVER=0 nos testes
+    avisos: set[str] = set()
+
+    class Ouvinte(logging.Handler):
+        # o host refaz os handlers da raiz (e tira o do caplog) ao abrir o comando
+        def emit(self, record: logging.LogRecord) -> None:
+            avisos.add(record.getMessage())
+
+    ouvinte = Ouvinte(logging.WARNING)
+    catalog.logger.addHandler(ouvinte)
+    try:
+        res = runner.invoke(app, ["list"])
+    finally:
+        catalog.logger.removeHandler(ouvinte)
+    assert res.exit_code == 0, res.output
+    assert len(avisos) == 3
+    for grupo in ("estban-agencia", "estban-municipio", "cosif"):
+        assert any(grupo in a and "BCB_DISCOVER" in a for a in avisos)
