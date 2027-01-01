@@ -567,9 +567,21 @@ def _identify_cosif_segmento(filename: str) -> str:
     return "bancos"
 
 
+#: o JSON de um mês sem linhas tem menos de 200 bytes; acima disto o arquivo tem dados
+_OLINDA_VAZIO_MAX = 4096
+
+
 def _olinda_vazio(path: Path) -> bool:
-    """True se o JSON é ``{"value": []}``: o BCB ainda não publicou o mês."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    """True se o JSON é ``{"value": []}``: o BCB ainda não publicou o mês.
+
+    JSON ilegível não é mês vazio: quem converte o lê de novo e relata o erro.
+    """
+    if Path(path).stat().st_size > _OLINDA_VAZIO_MAX:
+        return False
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except ValueError:
+        return False
     return isinstance(payload, dict) and payload.get("value") == []
 
 
@@ -1131,7 +1143,8 @@ class BcbMicrodadosLakeConverter:
         (``@AAAAMMDD`` menor) vêm como ``superado``; o que nenhum conjunto reivindica
         (documento, imagem, arquivo temporário) vem como ``nao_tabular``; o COSIF de um
         mês sem nenhuma linha de dados (só preâmbulo e cabeçalho, ou só a linha-aviso
-        "NAO EXISTE DADOS PARA ESTE SEGMENTO") vem como ``vazio``. Os sidecars
+        "NAO EXISTE DADOS PARA ESTE SEGMENTO") vem como ``vazio``, e também o JSON
+        mensal do Olinda que o BCB ainda não publicou (``{"value": []}``). Os sidecars
         ``.manifest.json`` não são dados e ficam de fora.
         """
         input_path = Path(input_dir)
@@ -1154,6 +1167,9 @@ class BcbMicrodadosLakeConverter:
             elif dataset == "cosif" and _cosif_is_header_only(path):
                 # mes publicado so com cabecalho (ou so com a linha-aviso de
                 # "sem dados"): nao ha o que converter
+                planned.append(Planned(path, dataset=dataset, skip_reason="vazio"))
+            elif dataset in OLINDA_DATASETS and _olinda_vazio(path):
+                # o convert o pula; sem isto a auditoria cobraria um Parquet
                 planned.append(Planned(path, dataset=dataset, skip_reason="vazio"))
             else:
                 planned.append(Planned(path, dataset=dataset))

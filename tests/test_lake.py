@@ -529,6 +529,34 @@ def test_olinda_json_vazio_e_pulado_sem_erro(tmp_path: Path) -> None:
     assert (res.converted, res.skipped, res.errors) == (0, 1, [])
 
 
+def test_olinda_json_vazio_sai_do_inventario_como_vazio(tmp_path: Path) -> None:
+    """O mês que o ``convert`` pula não pode ser cobrado pela auditoria do lake."""
+    raw = tmp_path / "raw"
+    for dataset, mes in (
+        ("pix-municipio-transacoes", "2027-01"),
+        ("scr-sub-regiao", "2026-10"),
+    ):
+        (raw / dataset).mkdir(parents=True)
+        (raw / dataset / f"{dataset}_{mes}.json").write_text(
+            '{"@odata.context":"https://exemplo/$metadata#X","value":[]}'
+        )
+    cheio = raw / "pix-municipio-transacoes" / "pix-municipio-transacoes_2025-09.json"
+    cheio.write_bytes((FIX / "pix_municipio_202509.json").read_bytes())
+    ilegivel = raw / "scr-sub-regiao" / "scr-sub-regiao_2026-09.json"
+    ilegivel.write_text('{"value": [')
+
+    motivos = {p.path.name: p.skip_reason for p in converter.inventory(raw)}
+
+    assert motivos == {
+        "pix-municipio-transacoes_2027-01.json": "vazio",
+        "scr-sub-regiao_2026-10.json": "vazio",
+        cheio.name: None,
+        ilegivel.name: None,
+    }
+    res = converter.convert(raw, tmp_path / "lake")
+    assert (res.converted, res.skipped, len(res.errors)) == (1, 2, 1)
+
+
 def test_olinda_json_sem_value_ou_multi_mes_e_erro(tmp_path: Path) -> None:
     raw = tmp_path / "raw" / "pix-municipio-transacoes"
     raw.mkdir(parents=True)

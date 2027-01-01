@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Unreleased]
+
+### Corrigido
+
+- **Mês do Olinda ainda não publicado (`{"value": []}`) não reprova mais a auditoria do lake.** O `convert` já pulava o arquivo, mas o `inventory` o listava como se devesse virar Parquet; agora vem como `vazio`. Vale para `pix-municipio-transacoes` e `scr-sub-regiao`.
+
 ## [0.10.0] - 2026-12-25
 
 ### Adicionado
