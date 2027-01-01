@@ -21,11 +21,10 @@ import logging
 import os
 import re
 import tempfile
-import unicodedata
 import zipfile
 from collections import Counter
-from collections.abc import Iterator, Sequence
-from contextlib import ExitStack, contextmanager
+from collections.abc import Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -42,7 +41,14 @@ try:
         origin_matches,
         sha256_file,
     )
-    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
+    from quantilica.analytics.lake_comum import (
+        C1_ERRORS,
+        load_packaged_contract,
+        membro_em_utf8,
+        membros_csv,
+        nome_simples,
+        one_line,
+    )
     from quantilica.analytics.lake_nomes import chave_de_casamento
     from quantilica.analytics.lake_tipos import TiposError, conform_polars
     from quantilica.analytics.schema import DataContract, parse_type
@@ -95,13 +101,6 @@ DATASETS = [
 OLINDA_DATASETS = (PIX_DATASET, SCR_SUBREGIAO_DATASET)
 
 
-def _norm_col(col_name: str) -> str:
-    s = unicodedata.normalize("NFKD", col_name)
-    s = s.encode("ascii", "ignore").decode("ascii")
-    # Preserve '+' for compound verbetes like '461+467+468'
-    return re.sub(r"[^a-z0-9+]+", "_", s.lower()).strip("_")
-
-
 def _parse_verbete(col_str: str) -> tuple[str, str]:
     """Separa codigo e nome de uma coluna de verbete ESTBAN ja normalizada.
 
@@ -142,6 +141,11 @@ _CHUNK = 1 << 20
 _CONVERTER = f"bcb-microdados-fetcher {__version__}"
 
 
+def _menciona_csv(nome: str) -> bool:
+    """Membro de dados do BCB: ``.csv`` em qualquer parte do nome, sem caixa."""
+    return ".csv" in nome.lower()
+
+
 def contrato(dataset_id: str) -> DataContract:
     """Contrato de colunas empacotado de ``dataset_id`` (em cache).
 
@@ -173,68 +177,13 @@ def _avisar(res: ConvertResult, arquivo: str, falhas: dict[str, int]) -> None:
         res.warnings.append(aviso)
 
 
-def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
-    """Bytes que o cp1252 deixa indefinidos (0x81, 0x8D, 0x8F, 0x90, 0x9D) viram o
-    caractere C1 de mesmo codigo (mapeamento latin-1): sem perda e sem U+FFFD."""
-    # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
-    # ``UnicodeDecodeError`` (o handler e do decodificador).
-    assert isinstance(err, UnicodeDecodeError)
-    if err.encoding.lower() not in ("cp1252", "charmap"):  # CPython: "charmap"
-        raise err
-    return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
-
-
-codecs.register_error("quantilica_c1", _c1_passthrough)
-
-
-def _transcode_to_utf8(source, dest: Path, encoding: str) -> None:
-    """Copia ``source`` (binario) para ``dest`` em UTF-8, em blocos, estrito."""
-    enc = encoding.lower()
-    errors = "quantilica_c1" if enc in ("cp1252", "windows-1252") else "strict"
-    codec = "utf-8-sig" if enc in ("utf-8", "utf8") else encoding
-    decoder = codecs.getincrementaldecoder(codec)(errors=errors)
-    with open(dest, "w", encoding="utf-8", newline="") as out:
-        while chunk := source.read(_CHUNK):
-            out.write(decoder.decode(chunk))
-        out.write(decoder.decode(b"", final=True))
-
-
-def _csv_member_names(path: Path) -> list[str] | None:
-    """Nomes dos CSVs do ZIP; ``None`` quando ``path`` nao e um ZIP."""
-    with open(path, "rb") as f:
-        if not f.read(4).startswith(b"PK"):
-            return None
-    with zipfile.ZipFile(path) as zf:
-        return [
-            i.filename
-            for i in zf.infolist()
-            if not i.is_dir() and ".csv" in i.filename.lower()
-        ]
-
-
-@contextmanager
-def _member_as_utf8(path: Path, name: str | None, encoding: str) -> Iterator[Path]:
-    """CSV de um membro (ou do proprio arquivo) em UTF-8 num temporario (streaming)."""
-    with tempfile.TemporaryDirectory(
-        dir=os.environ.get("QUANTILICA_LAKE_SCRATCH") or None
-    ) as tmp:
-        dest = Path(tmp) / "membro.csv"
-        if name is None:
-            with open(path, "rb") as fh:
-                _transcode_to_utf8(fh, dest, encoding)
-        else:
-            with zipfile.ZipFile(path) as zf, zf.open(name) as fh:
-                _transcode_to_utf8(fh, dest, encoding)
-        yield dest
-
-
 def _iter_members(raw_file: Path, *, require_zip: bool = False) -> list[str | None]:
     """Membros: nomes do ZIP, ``[None]`` para CSV solto, ``[]`` se ignorado.
 
     Com ``require_zip``, um arquivo ``.zip`` sem a assinatura ``PK`` (vazio, ou uma
     página HTML baixada no lugar) é ``BadZipFile``, não um arquivo ignorado.
     """
-    names = _csv_member_names(raw_file)
+    names = membros_csv(raw_file, _menciona_csv)
     if names is not None:
         return list(names)
     if raw_file.suffix.lower() in (".csv", ".txt"):
@@ -296,7 +245,7 @@ def _cosif_is_header_only(raw_file: Path) -> bool:
     ``True`` se todo membro e assim; qualquer problema de leitura devolve
     ``False`` (o conversor reporta o erro)."""
     try:
-        names = _csv_member_names(raw_file)
+        names = membros_csv(raw_file, _menciona_csv)
         if names is None:
             if raw_file.stat().st_size > _EMPTY_MEMBER_MAX:
                 return False
@@ -472,7 +421,7 @@ def _convert_members(
             if _em_dia(writer, key, raw_file):
                 res.skipped += 1
                 continue
-            with _member_as_utf8(raw_file, name, encoding) as csv_path:
+            with membro_em_utf8(raw_file, name, encoding) as csv_path:
                 built = build(csv_path, shown)
                 if built is None:
                     continue
@@ -749,7 +698,10 @@ def _estban_build(
     skip = _preamble_skip(csv_path, ("#DATA_BASE", "#DATA", "DATA_BASE", "#"))
     lf = _scan(csv_path, skip_rows=skip)
     lf = lf.rename(
-        {c: _norm_col(c.lstrip("#").strip()) for c in lf.collect_schema().names()}
+        {
+            c: nome_simples(c.lstrip("#").strip(), manter="+")
+            for c in lf.collect_schema().names()
+        }
     )
     cols = lf.collect_schema().names()
 
@@ -1197,7 +1149,7 @@ class BcbMicrodadosLakeConverter:
                         res.skipped += 1
                         tocado = True
                         continue
-                with _member_as_utf8(raw_file, name, ENCODINGS[dataset]) as csv_path:
+                with membro_em_utf8(raw_file, name, ENCODINGS[dataset]) as csv_path:
                     lf_final, partitions = _estban_build(csv_path, shown, raw_file.name)
                     tocado = True
                     tipado = contrato(dataset)
@@ -1258,7 +1210,7 @@ def _cosif_build(csv_path: Path, name: str) -> tuple[pl.LazyFrame, CosifInfo] | 
 
     col_map = {}
     for c in lf.collect_schema().names():
-        norm = _norm_col(c.lstrip("#").strip())
+        norm = nome_simples(c.lstrip("#").strip(), manter="+")
         if norm in ("data", "data_base"):
             col_map[c] = "data_base"
         elif norm in ("nome_instituicao", "nomeinstituicao"):
@@ -1317,7 +1269,7 @@ def _head_as_utf8(
     Devolve ``True`` se leu o arquivo inteiro (nao cortou nada).
     """
     enc = encoding.lower()
-    errors = "quantilica_c1" if enc in ("cp1252", "windows-1252") else "strict"
+    errors = C1_ERRORS if enc in ("cp1252", "windows-1252") else "strict"
     codec = "utf-8-sig" if enc in ("utf-8", "utf8") else encoding
     decoder = codecs.getincrementaldecoder(codec)(errors=errors)
 
@@ -1366,7 +1318,7 @@ def _cosif_peek(raw_file: Path, name: str | None, shown: str) -> CosifInfo | Non
                 return built[1]
             if whole:
                 return None
-    with _member_as_utf8(raw_file, name, ENCODINGS["cosif"]) as csv_path:
+    with membro_em_utf8(raw_file, name, ENCODINGS["cosif"]) as csv_path:
         built = _cosif_build(csv_path, shown)
     return built[1] if built else None
 
@@ -1709,7 +1661,7 @@ def _group_member(m: _CosifMember, stack: ExitStack, res: ConvertResult) -> Grou
     do motor sobe com a coluna e os exemplos.
     """
     csv_path = stack.enter_context(
-        _member_as_utf8(m.raw_file, m.name, ENCODINGS["cosif"])
+        membro_em_utf8(m.raw_file, m.name, ENCODINGS["cosif"])
     )
     built = _cosif_build(csv_path, m.shown)
     if built is None:
