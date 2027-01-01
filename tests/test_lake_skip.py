@@ -62,7 +62,7 @@ def _sidecars(raw: Path) -> None:
 def leituras(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Transcodificações, leituras de início e do JSON do Olinda."""
     vistas: list[str] = []
-    for nome in ("_member_as_utf8", "_cosif_peek", "_olinda_vazio", "_read_olinda"):
+    for nome in ("membro_em_utf8", "_cosif_peek", "_olinda_vazio", "_read_olinda"):
         original = getattr(lake_mod, nome)
 
         def espia(*args, _o=original, _n=nome, **kwargs):  # noqa: ANN002, ANN003
@@ -122,9 +122,9 @@ def test_scr_csv_novo_e_zip_alterado_convertem(
 
     assert not res.errors, res.errors
     assert res.converted == 2 and res.skipped == 2
-    assert sorted(v for v in leituras if v.startswith("_member")) == [
-        "_member_as_utf8:scr_2024-03@20261201.csv",
-        "_member_as_utf8:scr_2024-04@20261201.csv",
+    assert sorted(v for v in leituras if v.startswith("membro_em_utf8")) == [
+        "membro_em_utf8:scr_2024-03@20261201.csv",
+        "membro_em_utf8:scr_2024-04@20261201.csv",
     ]
 
 
